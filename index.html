@@ -8093,9 +8093,9 @@ function clearDisguiseImg(){
     return `<div class="chat-message${canDelete ? ' has-delete' : ''}">${avatarHtml(message.pfp, message.name, 26)}<div class="chat-message-body"><span class="chat-message-name${colorClass(col.name)}"${colorStyleAttr(col.name)}>${escapeHtml(message.name)}</span>${rankBadgeHtml(message.rank)}${cosBadgeHtml(message)}${stamp}${txt}${img}</div>${del}</div>`;
   }
 
-  /* /bot <message> calls OpenRouter directly from GitHub Pages.
-     WARNING: this key is visible to anyone who views the page source. */
-  const = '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';
+  /* /bot <message> needs a server-side proxy. Never put a private API key
+     in this public HTML file: anyone can read it from the page source. */
+  const IDK_BOT_API_KEY = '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';
   const IDK_BOT_DAILY_LIMIT = 10000000;      // per browser, per day
   const IDK_BOT_COOLDOWN_MS = 0;   // 30 seconds between requests
   const IDK_BOT_USAGE_KEY = 'idkgg_bot_usage_v1';
@@ -8120,9 +8120,8 @@ function clearDisguiseImg(){
     const prompt = String(promptText || '').trim().slice(0, 1000);
     if(!prompt) return {ok:false, message:'Usage: /bot <your question>'};
     if(botBusy) return {ok:false, message:'The bot is already answering a question on this browser.'};
-    if(!IDK_BOT_API_KEY || IDK_BOT_API_KEY === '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'){
-      return {ok:false, message:'The bot API key has not been added to the code yet.'};
-    }
+    if(!IDK_BOT_API_KEY)
+      return {ok:false, message:'The bot is not configured yet. Add a secure server-side API endpoint.'};
 
     const usage = readBotUsage();
     const now = Date.now();
