@@ -15,6 +15,7 @@ const { port } = await mf.ready;
 const CHAT = 'idkgg-live-chat-v2', MOD = 'idkgg-moderation-v2', USERS = 'idkgg-live-users-v2', ANNOUNCE = 'idkgg-announce-v2';
 const PRIVATE = (a, b) => 'idkgg-dm-v2-' + [a.id, b.id].sort().join('--');
 const SCHOOL = '203.0.113.7', HOME = '198.51.100.20', PHONE = '192.0.2.77';
+const TEAM = 'idkgg-team-v1';
 const MIN = 60000;
 const pause = ms => new Promise(r => setTimeout(r, ms || 120));
 
@@ -208,6 +209,7 @@ const crony = await player('192.0.2.50', 'Crony'), helper = await player('192.0.
 await crony.ask('code', { code: 'owner-test-code' });
 await owner.publish(MOD, { action: 'rank', targetId: helper.id, rank: 'dev' });
 is('an owner cannot be removed by another', (await owner.publish(MOD, { action: 'rank', targetId: crony.id, rank: '' })).ok, false);
+is('private messages stay shut while the original owner code works', (await owner.ask('dms')).why, 'code');
 await owner.ask('setcode', { which: 'owner', code: 'a-new-owner-code' });
 is('but a new owner code signs the others out', [(await crony.act('kick', amy)).ok, (await owner.ask('bans')).ok, (await helper.ask('bans')).ok], [false, true, true]);
 is('and lets them back in', (await crony.ask('code', { code: 'a-new-owner-code' })).rank, 'owner');
@@ -216,6 +218,44 @@ const crook = await connect('192.0.2.99');
 let guesses = 0;
 for (let i = 0; i < 40; i++) if ((await crook.ask('code', { code: 'guess' + i })).error === 'That code is not valid.') guesses++;
 is('guessing codes is cut short', guesses, 25);
+
+/* The team room. By now: owner and Crony are owners, Helper is a dev, Amy and Eve's friends are nobody */
+const guard = await player('192.0.2.70', 'Guard'), nosy = await player('192.0.2.71', 'Nosy');
+await owner.publish(MOD, { action: 'rank', targetId: guard.id, rank: 'mod' });
+is('mods, devs and owners may come in', [(await guard.ask('sub', { ch: TEAM })).ok, (await helper.ask('sub', { ch: TEAM })).ok, (await owner.ask('sub', { ch: TEAM })).ok], [true, true, true]);
+is('nobody else may', [(await nosy.ask('sub', { ch: TEAM })).ok, (await nosy.ask('hist', { ch: TEAM })).ok, (await nosy.publish(TEAM, { text: 'hi' })).ok], [false, false, false]);
+await guard.publish(TEAM, { id: guard.id + '-t1', text: 'anyone here?' });
+await helper.publish(TEAM, { id: helper.id + '-t2', text: 'me' });
+await pause();
+is('the team hears it', [owner, helper, guard].map(c => c.on(TEAM).length), [2, 2, 2]);
+is('nobody else does', [...nosy.on(TEAM), ...nosy.on(CHAT)].some(m => /anyone here/.test(m.text)), false);
+is('it is still there later', (await guard.ask('hist', { ch: TEAM })).list.map(m => m.text), ['anyone here?', 'me']);
+is('only owners run it', [(await helper.publish(TEAM, { action: 'clear' })).ok, (await guard.publish(TEAM, { action: 'lock', on: true })).ok, (await guard.publish(TEAM, { action: 'delete', messageId: guard.id + '-t1' })).ok], [false, false, false]);
+await owner.publish(TEAM, { action: 'delete', messageId: guard.id + '-t1' });
+await owner.publish(TEAM, { action: 'lock', on: true });
+is('a deleted message is gone, and it says when it is locked', [(await guard.ask('hist', { ch: TEAM })).list.length, (await guard.ask('hist', { ch: TEAM })).locked], [1, true]);
+is('a locked room is for owners to write in', [(await guard.publish(TEAM, { text: 'x' })).ok, (await helper.publish(TEAM, { text: 'x' })).ok, (await owner.publish(TEAM, { text: 'quiet please' })).ok], [false, false, true]);
+await owner.publish(TEAM, { action: 'lock', on: false });
+await owner.publish(MOD, { action: 'rank', targetId: guard.id, rank: '' });
+await owner.publish(TEAM, { text: 'after he left' }); await pause();
+is('losing the rank means losing the room at once', [guard.on(TEAM).some(m => m.text === 'after he left'), (await guard.ask('hist', { ch: TEAM })).ok], [false, false]);
+await owner.publish(TEAM, { action: 'clear' });
+is('an owner can empty it', (await owner.ask('hist', { ch: TEAM })).list, []);
+
+/* Owners and private messages */
+const secret = PRIVATE(nosy, guard);
+await nosy.publish(secret, { text: 'meet at the pool' });
+const found = (await owner.ask('dms')).list.find(c => c.ch === secret);
+is('an owner sees who is talking', [found.n, found.who.map(w => w.name).sort()], [1, ['Guard', 'Nosy']]);
+is('and can read it', (await owner.ask('readdm', { ch: secret })).list.map(m => m.text), ['meet at the pool']);
+await guard.publish(secret, { text: 'ok' }); await pause();
+is('and what follows, as it is sent', owner.on('dm-watch').map(m => m.text), ['ok']);
+is('the two are not sent anything odd', nosy.on('dm-watch').length + guard.on('dm-watch').length, 0);
+is('devs and players may not', [(await helper.ask('dms')).ok, (await helper.ask('readdm', { ch: secret })).ok, (await amy.ask('dms')).ok, (await amy.ask('readdm', { ch: secret })).ok], [false, false, false, false]);
+is('nor can they listen in or fetch it', [(await helper.ask('sub', { ch: secret })).ok, (await helper.ask('hist', { ch: secret })).ok, (await helper.ask('sub', { ch: 'dm-watch' })).ok], [false, false, false]);
+is('reading works for conversations alone', (await owner.ask('readdm', { ch: 'log' })).ok, false);
+await owner.ask('dms'); await guard.publish(secret, { text: 'later' }); await pause();
+is('it stops when the owner looks away', owner.on('dm-watch').length, 1);
 
 /* Saved progress */
 const WALLET = 'idkgg_wallet_v1', rich = '{"t":5,"balance":123456}';

@@ -3,7 +3,8 @@
  * Decides who may be on the site. It keeps the ban list, checks every rank
  * itself, and carries chat, presence and private messages between players. A
  * banned player therefore has nothing to connect to, and nobody can fake an
- * owner command from their own browser. It also keeps a copy of every player's
+ * owner command from their own browser. Mods, devs and owners have a room of
+ * their own, and only an owner may read other people's private messages. It also keeps a copy of every player's
  * money, items and settings, so they are there when the player comes back.
  *
  * Runs on Cloudflare Workers (the free plan is enough). One Durable Object
@@ -18,6 +19,8 @@ const ANNOUNCE = 'idkgg-announce-v2';
 const DM = 'idkgg-dm-v2-';
 const INBOX = 'idkgg-dminbox-v2-';
 const LOG = 'log';
+const TEAM = 'idkgg-team-v1';      // the team room
+const TEAM_RANKS = ['owner', 'dev', 'mod'];
 
 const MIN = 60e3, DAY = 1440 * MIN;
 const FOREVER = Date.UTC(9999, 0);
@@ -105,6 +108,11 @@ export class Hub extends DurableObject {
     this.ranks = this.load('ranks') || { defs: [], modEnabled: true };
     this.since = this.load('since') || 0;      // when the first player came
     this.pruned = this.load('pruned') || 0;
+    this.teamLocked = !!this.load('team-locked');
+    /* Owners may read private messages, and the site tells players so. Until this version it told them the
+       opposite, so what was written before then stays unread. */
+    this.dmsSince = this.load('dms-since');
+    if (!this.dmsSince) this.save('dms-since', this.dmsSince = Date.now());
   }
 
   /* ── small helpers ── */
@@ -242,6 +250,8 @@ export class Hub extends DurableObject {
       case 'save': return this.putSave(peer, m);
       case 'savecode': return this.newSaveCode(peer);
       case 'login': return this.login(peer, m.code);
+      case 'dms': return this.listDms(peer);
+      case 'readdm': return this.readDm(peer, String(m.ch || ''));
       case 'lock': return this.setLock(peer, Number(m.id), !!m.on);
     }
     throw new Refused('Unknown request.');
@@ -419,6 +429,7 @@ export class Hub extends DurableObject {
     if (!this.can(peer.rank, command)) throw new Refused("You don't have permission to use that command.");
   }
   mustOwn(peer) { if (peer.rank !== 'owner') throw new Refused('Only an owner can do that.'); }
+  onTeam(peer) { return TEAM_RANKS.includes(this.shown(peer.rank)); }
   isStaff(peer) { return peer.rank === 'owner' || peer.rank === 'dev'; }
 
   async rankOfCode(peer, code) {
@@ -608,6 +619,7 @@ export class Hub extends DurableObject {
   }
   subscribe(peer, ch) {
     if (ch.startsWith(DM)) this.dmPartner(peer, ch);
+    else if (ch === TEAM) this.mustBeOnTeam(peer);
     else if (ch.startsWith(INBOX) ? ch !== INBOX + peer.id : ![CHAT, MOD, USERS, ANNOUNCE].includes(ch)) throw new Refused('No such channel.');
     if (ch === USERS && !peer.name) throw new Refused('Choose a name first.');
     if (peer.subs.size > 60) throw new Refused('Too many channels.');
@@ -642,9 +654,54 @@ export class Hub extends DurableObject {
       return { list };
     }
     if (ch.startsWith(DM)) this.dmPartner(peer, ch);
+    else if (ch === TEAM) this.mustBeOnTeam(peer);
     else if (ch !== CHAT || this.limited(peer, 'chat-ban')) return { list: [] };
     const most = Math.max(1, Math.min(100, Number(n) || 100));
-    return { list: this.rows('SELECT body FROM messages WHERE ch=? ORDER BY seq DESC LIMIT ?', ch, most).reverse().map(r => JSON.parse(r.body)) };
+    return { list: this.rows('SELECT body FROM messages WHERE ch=? ORDER BY seq DESC LIMIT ?', ch, most).reverse().map(r => JSON.parse(r.body)),
+      ...(ch === TEAM && { locked: this.teamLocked }) };
+  }
+
+  /* ── the team room: mods, devs and owners, with the owners in charge ── */
+  mustBeOnTeam(peer) { if (!this.onTeam(peer)) throw new Refused('The team room is for mods, devs and owners.'); }
+  castTeam(m) { this.cast(TEAM, m, p => this.onTeam(p)); }   // asked every time, so losing a rank works at once
+  runTeam(peer, m) {
+    this.mustOwn(peer);
+    const issuedAt = Date.now();
+    if (m.action === 'delete') {
+      this.sql.exec('DELETE FROM messages WHERE ch=? AND id=?', TEAM, String(m.messageId || ''));
+      this.castTeam({ action: 'delete', messageId: String(m.messageId || ''), issuedAt });
+    } else if (m.action === 'clear') {
+      this.sql.exec('DELETE FROM messages WHERE ch=?', TEAM);
+      this.castTeam({ action: 'clear', issuedAt });
+    } else if (m.action === 'lock') {
+      this.save('team-locked', this.teamLocked = !!m.on);
+      this.castTeam({ action: 'lock', on: this.teamLocked, issuedAt });
+    } else throw new Refused('Unknown command.');
+    return {};
+  }
+
+  /* ── private messages, for owners only ──
+     The original owner code can be worked out from the page, so it is not enough for this. */
+  mustReadDms(peer) {
+    this.mustOwn(peer);
+    if (!this.load('owner-code')) throw new Refused('Choose a new owner code first. The original one can be worked out from the page, so somebody else could use it to read these.', 'code');
+    if (!this.allow('dms:' + peer.id, 20, 500)) throw new Refused('Slow down a little.');
+  }
+  listDms(peer) {
+    this.mustReadDms(peer);
+    peer.watch = '';
+    // The range is every channel name that starts with DM, found through the index.
+    const list = this.rows(`SELECT ch, COUNT(*) n, MAX(at) at FROM messages WHERE ch>? AND ch<? AND at>=? GROUP BY ch ORDER BY at DESC LIMIT 100`, DM, DM + '{', this.dmsSince)
+      .map(r => ({ ...r, who: r.ch.slice(DM.length).split('--') })).filter(r => !r.who.includes(peer.id))
+      .map(r => ({ ch: r.ch, n: r.n, ago: Date.now() - r.at, who: r.who.map(id => this.row('SELECT id, name, rank FROM devices WHERE id=?', id) || { id, name: '', rank: '' })
+        .map(d => ({ id: d.id, name: d.name || 'Guest', rank: this.shown(d.rank) })) }));
+    return { list };
+  }
+  readDm(peer, ch) {
+    this.mustReadDms(peer);
+    if (!ch.startsWith(DM)) throw new Refused('No such conversation.');
+    peer.watch = ch;                                         // and what is sent from now on, as it is sent
+    return { list: this.rows('SELECT body FROM messages WHERE ch=? AND at>=? ORDER BY seq', ch, this.dmsSince).map(r => JSON.parse(r.body)) };
   }
 
   publish(peer, ch, m) {
@@ -656,6 +713,11 @@ export class Hub extends DurableObject {
       this.cast(ANNOUNCE, { id: String(m.id || randomText(10)).slice(0, 80), from: peer.name, text, sentAt: Date.now() });
       return {};
     }
+    if (ch === TEAM) {
+      this.mustBeOnTeam(peer);
+      if (m.action) return this.runTeam(peer, m);
+      if (this.teamLocked && peer.rank !== 'owner') throw new Refused('An owner has locked the team room.');
+    }
     if (ch === CHAT && m.action === 'chat-delete') return this.deleteChat(peer, String(m.messageId || ''));
     if (ch.startsWith(INBOX)) {
       this.mayTalk(peer);
@@ -663,7 +725,7 @@ export class Hub extends DurableObject {
       return {};
     }
     const to = ch.startsWith(DM) ? this.dmPartner(peer, ch) : '';
-    if (!to && ch !== CHAT) throw new Refused('No such channel.');
+    if (!to && ch !== CHAT && ch !== TEAM) throw new Refused('No such channel.');
     this.mayTalk(peer);
     const image = typeof m.image === 'string' && m.image.length <= 31000 && IMAGE.test(m.image) ? m.image : '';
     if (image && this.limited(peer, 'image')) throw new Refused('Your image permissions are currently revoked.');
@@ -683,7 +745,9 @@ export class Hub extends DurableObject {
       this.sql.exec('DELETE FROM messages WHERE ch=? AND id=?', INBOX + to, peer.id);
       this.keep(INBOX + to, { id: peer.id, fromId: peer.id, fromName: peer.name, fromRank: this.shown(peer.rank), fromPfp: peer.pfp, msgId: id, sentAt: out.sentAt }, 20);
     }
-    this.cast(ch, out, to ? null : p => !this.limited(p, 'chat-ban'));
+    if (ch === TEAM) this.castTeam(out);
+    else this.cast(ch, out, to ? null : p => !this.limited(p, 'chat-ban'));
+    if (to) for (const p of [...this.peers]) if (p.watch === ch && p.rank === 'owner') this.send(p, { t: 'msg', ch: 'dm-watch', m: out });
     return {};
   }
   mayTalk(peer) {

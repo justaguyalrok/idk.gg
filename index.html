@@ -2289,7 +2289,7 @@ button.chat-side-main:focus-visible{outline:2px solid var(--pulsar);outline-offs
    It reuses the chat's own message markup, so timestamps, every text effect and
    the rank badge look and behave exactly as they do in the public feed.
    ========================================================= */
-#dmPanel{
+#dmPanel,#teamPanel{
   flex:1 1 auto;min-height:0;
   display:flex;flex-direction:column;
   border:1px solid rgba(90,200,255,.22);
@@ -2298,21 +2298,21 @@ button.chat-side-main:focus-visible{outline:2px solid var(--pulsar);outline-offs
   box-shadow:inset 0 0 22px rgba(90,200,255,.06);
   overflow:hidden;
 }
-#dmPanel[hidden]{display:none!important;}
+#dmPanel[hidden],#teamPanel[hidden]{display:none!important;}
 .dm-head{
   flex:0 0 auto;display:flex;align-items:center;gap:.5rem;
   padding:.45rem .55rem;
   border-bottom:1px solid rgba(90,200,255,.18);
   background:rgba(90,200,255,.06);
 }
-#dmBackBtn{
+#dmBackBtn,#teamBackBtn{
   flex:0 0 auto;padding:.3rem .5rem;border-radius:7px;cursor:pointer;
   border:1px solid rgba(57,229,140,.4);background:rgba(57,229,140,.1);
   color:var(--pulsar);font:700 .5rem 'Orbitron',monospace;letter-spacing:.06em;
   -webkit-appearance:none;appearance:none;
   transition:background .16s,border-color .16s,box-shadow .16s;
 }
-#dmBackBtn:hover{background:rgba(57,229,140,.22);border-color:var(--pulsar);
+#dmBackBtn:hover,#teamBackBtn:hover{background:rgba(57,229,140,.22);border-color:var(--pulsar);
   box-shadow:0 0 12px rgba(57,229,140,.35);}
 .dm-head-who{
   display:flex;align-items:center;gap:.4rem;min-width:0;flex:1 1 auto;
@@ -2327,7 +2327,7 @@ button.chat-side-main:focus-visible{outline:2px solid var(--pulsar);outline-offs
   color:rgba(255,255,255,.4);
 }
 .dm-head-status.online{color:var(--pulsar);text-shadow:0 0 8px rgba(57,229,140,.6);}
-#dmFeed{
+#dmFeed,#teamFeed{
   flex:1 1 auto;min-height:0;overflow-y:auto;
   display:grid;align-content:start;gap:.45rem;
   padding:.5rem .55rem;
@@ -2342,16 +2342,16 @@ button.chat-side-main:focus-visible{outline:2px solid var(--pulsar);outline-offs
   background:rgba(90,200,255,.07);
   border-color:rgba(90,200,255,.2);
 }
-#dmForm{position:relative;flex:0 0 auto;display:flex;gap:.45rem;padding:.5rem .55rem;
+#dmForm,#teamForm{position:relative;flex:0 0 auto;display:flex;gap:.45rem;padding:.5rem .55rem;
   border-top:1px solid rgba(90,200,255,.14);}
-#dmInput{min-width:0;flex:1;padding:.56rem .68rem;border:1px solid rgba(90,200,255,.24);
+#dmInput,#teamInput{min-width:0;flex:1;padding:.56rem .68rem;border:1px solid rgba(90,200,255,.24);
   border-radius:8px;background:rgba(90,200,255,.05);color:#fff;
   font:600 .86rem 'Rajdhani',sans-serif;outline:none;}
-#dmInput:focus{border-color:#9fe4ff;}
-#dmSend{padding:.45rem .65rem;border:1px solid rgba(90,200,255,.5);border-radius:8px;
+#dmInput:focus,#teamInput:focus{border-color:#9fe4ff;}
+#dmSend,#teamSend{padding:.45rem .65rem;border:1px solid rgba(90,200,255,.5);border-radius:8px;
   background:rgba(90,200,255,.13);color:#9fe4ff;font:700 .56rem 'Orbitron',monospace;
   letter-spacing:.08em;cursor:pointer;}
-#dmSend:hover{background:rgba(90,200,255,.26);box-shadow:0 0 12px rgba(90,200,255,.35);}
+#dmSend:hover,#teamSend:hover{background:rgba(90,200,255,.26);box-shadow:0 0 12px rgba(90,200,255,.35);}
 #dmAttachBtn{flex:0 0 auto;width:38px;padding:0;border:1px solid rgba(90,200,255,.4);border-radius:8px;
   background:rgba(90,200,255,.09);color:#9fe4ff;font:700 1.15rem/1 'Orbitron',monospace;cursor:pointer;
   display:flex;align-items:center;justify-content:center;
@@ -2401,7 +2401,21 @@ button.chat-side-main:focus-visible{outline:2px solid var(--pulsar);outline-offs
    child is already display:none under .dm-open, so none of them join the row. */
 .popup.dm-open #popupBody{flex-direction:row;gap:.6rem;}
 .popup.dm-open #chatCol{flex:0 0 auto;}
-.popup.dm-open #dmPanel{flex:1 1 auto;min-width:0;}
+.popup.dm-open #dmPanel,.popup.dm-open #teamPanel{flex:1 1 auto;min-width:0;}
+/* == TEAM ROOM == mods, devs and owners. Gold, so it is never mistaken for a DM. */
+#teamPanel{border-color:rgba(255,214,107,.32);background:linear-gradient(160deg,rgba(255,214,107,.06),rgba(57,229,140,.02));}
+#teamPanel .dm-head{flex-wrap:wrap;border-bottom-color:rgba(255,214,107,.2);background:rgba(255,214,107,.06);}
+#teamPanel .dm-head-name{color:#ffd66b;font-size:.82rem;}
+.team-acts{display:flex;gap:.35rem;}
+.dm-rail-team{width:42px;height:34px;flex:0 0 auto;position:relative;padding:0;border-radius:9px;cursor:pointer;
+  border:1px solid rgba(255,214,107,.5);background:rgba(255,214,107,.1);color:#ffd66b;
+  font:700 .46rem 'Orbitron',monospace;letter-spacing:.05em;}
+.dm-rail-team[hidden]{display:none;}
+.dm-rail-team:hover,.dm-rail-team.active{background:rgba(255,214,107,.24);box-shadow:0 0 14px rgba(255,214,107,.4);}
+.dm-rail-team:focus-visible{outline:2px solid #ffd66b;outline-offset:1px;}
+.chat-toast-team{border-color:rgba(255,214,107,.5);}
+.dm-told{flex:0 0 auto;margin:0;padding:.28rem .55rem;color:rgba(159,228,255,.75);font:600 .66rem 'Rajdhani',sans-serif;
+  border-bottom:1px solid rgba(90,200,255,.12);}
 .chat-toast-dm{border-color:rgba(90,200,255,.4);}
 .chat-toast-dm .chat-toast-name{color:#9fe4ff;font-weight:700;}
 /* Narrow chat: shrink the sidebar first, then drop it entirely, so the feed
@@ -2414,6 +2428,7 @@ button.chat-side-main:focus-visible{outline:2px solid var(--pulsar);outline-offs
   #dmRail{flex-basis:50px;}
   .dm-rail-home{width:36px;height:36px;}
   .dm-rail-user{width:38px;}
+  .dm-rail-team{width:38px;font-size:.42rem;}
   .dm-rail-home .avatar,.dm-rail-user .avatar{width:26px;height:26px;}
 }
 /* At the narrowest widths the right-hand online sidebar goes first. The rail
@@ -2428,6 +2443,7 @@ button.chat-side-main:focus-visible{outline:2px solid var(--pulsar);outline-offs
   #dmRail{flex-basis:50px;}
   .dm-rail-home{width:36px;height:36px;}
   .dm-rail-user{width:38px;}
+  .dm-rail-team{width:38px;font-size:.42rem;}
   .dm-rail-home .avatar,.dm-rail-user .avatar{width:26px;height:26px;}
 }
 @media(max-width:640px){
@@ -3964,7 +3980,6 @@ function saveImageForStorage(file, done){
 </div>
 
 <footer id="footer">
-  <a href="#" onclick="loadDMCA();return false">DMCA</a>
   <a href="#" onclick="showContact();return false">Contact</a>
   <a href="#" onclick="loadPrivacy();return false">Privacy</a>
   <a href="#" onclick="window.__idkggOpenUlog();return false">Update Log</a>
@@ -5314,9 +5329,8 @@ function openTabCloak(){showPopup('TAB CLOAK',
     +`<button class="preset-btn" onclick="applyPreset('Google Drive','https://ssl.gstatic.com/images/branding/product/1x/drive_2020q4_32dp.png')"><img src="https://ssl.gstatic.com/images/branding/product/1x/drive_2020q4_32dp.png" onerror="this.style.display='none'">Google Drive</button>`
     +`<button class="preset-btn" onclick="applyPreset('Khan Academy','https://cdn.kastatic.org/images/favicon.ico')"><img src="https://cdn.kastatic.org/images/favicon.ico" onerror="this.style.display='none'">Khan Academy</button>`
   +`</div>`);}
-function showContact(){showPopup('CONTACT',`<p>Discord: <a href="https://discord.gg/NAFw4ykZ7n" target="_blank">discord.gg/NAFw4ykZ7n</a></p><p>Email: <a href="mailto:gn.math.business@gmail.com">gn.math.business@gmail.com</a></p>`);}
-function loadPrivacy(){showPopup('PRIVACY POLICY',`<h2>PRIVACY POLICY</h2><p>Last updated December 22, 2026</p><p>This Privacy Notice for gn-math describes how and why we might process your personal information.</p><h3>KEY POINTS</h3><p><strong>Personal data:</strong> Processed based on your interactions.</p><p><strong>Chat:</strong> The IDK.GG server, which runs on Cloudflare, keeps your name, rank and any ban, the last 100 chat messages, and the last 100 messages of each private conversation, for up to 30 days. It does not keep your internet address, only a scrambled code that recognises the same network.</p><p><strong>Your things:</strong> So that they are there when you come back, the server also keeps your money, items, progress in the casino and cookie clicker, name, profile picture, favourites, settings and the list of people you have messaged. They are deleted if you stay away for 400 days.</p><p><strong>Sensitive data:</strong> Not collected.</p><p><strong>Third parties:</strong> Not collected.</p><p>Questions? <a href="https://discord.gg/NAFw4ykZ7n" target="_blank">discord.gg/NAFw4ykZ7n</a></p>`);}
-function loadDMCA(){showPopup('DMCA',`<p>Own a game on <strong>gn-math</strong> and want it removed?</p><ol><li><a href="https://discord.gg/D4c9VFYWyU" target="_blank">Discord</a> → DM <strong>breadbb</strong> <strong>[INSTANT]</strong></li><li>Email <a href="mailto:gn.math.business@gmail.com">gn.math.business@gmail.com</a> — subject: <code>!DMCA</code> <strong>[DELAYED]</strong></li></ol><p>Include proof of ownership.</p>`);}
+function showContact(){showPopup('CONTACT',`<p>Email: <a href="mailto:justaguy@gmail.com">justaguy@gmail.com</a></p>`);}
+function loadPrivacy(){showPopup('PRIVACY POLICY',`<h2>PRIVACY POLICY</h2><p>Last updated December 22, 2026</p><p>This Privacy Notice for IDK.GG describes how and why we might process your personal information.</p><h3>KEY POINTS</h3><p><strong>Personal data:</strong> Processed based on your interactions.</p><p><strong>Chat:</strong> The IDK.GG server, which runs on Cloudflare, keeps your name, rank and any ban, the last 100 chat messages, and the last 100 messages of each DM conversation, for up to 30 days. The owners of this site can read DMs. It does not keep your internet address, only a scrambled code that recognises the same network.</p><p><strong>Your things:</strong> So that they are there when you come back, the server also keeps your money, items, progress in the casino and cookie clicker, name, profile picture, favourites, settings and the list of people you have messaged. They are deleted if you stay away for 400 days.</p><p><strong>Sensitive data:</strong> Not collected.</p><p><strong>Third parties:</strong> Not collected.</p><p>Questions? Email <a href="mailto:justaguy@gmail.com">justaguy@gmail.com</a></p>`);}
 
 let _statsCache=null;
 async function getAllStats(){
@@ -6236,6 +6250,7 @@ function clearDisguiseImg(){
   let dmCmdMenuItems = [];
   let dmCmdAwayWired = false;
   let dmInboxSubscribed = false;
+  let teamOn = false, teamActive = false, teamLocked = false, teamMessages = [], teamNotice = '';   // the team room
   // ── PRESENCE HEARTBEAT ──
   // Keeps this user in the online roster while the page is open and the tab is
   // visible, and drops them out of it when the tab is hidden or closed.
@@ -7154,7 +7169,7 @@ function clearDisguiseImg(){
           // conversation can never be confused with opening the moderation menu.
           // Your own row offers no DM — you cannot message yourself.
           const unread = dmUnreadFor(user.id);
-          const dm = me ? '' : `<button type="button" class="chat-side-dm" data-dm-id="${escapeHtml(user.id)}" title="Send ${escapeHtml(user.name)} a private message" aria-label="Send ${escapeHtml(user.name)} a private message">DM${unread ? `<span class="dm-unread">${unread > 99 ? '99+' : unread}</span>` : ''}</button>`;
+          const dm = me ? '' : `<button type="button" class="chat-side-dm" data-dm-id="${escapeHtml(user.id)}" title="Send ${escapeHtml(user.name)} a direct message" aria-label="Send ${escapeHtml(user.name)} a direct message">DM${unread ? `<span class="dm-unread">${unread > 99 ? '99+' : unread}</span>` : ''}</button>`;
           return `<div class="chat-side-user${me ? ' me' : ''}">${main}${dm}</div>`;
         }).join('')
       : '<div class="chat-side-empty">Nobody else is online yet.</div>';
@@ -7208,9 +7223,10 @@ function clearDisguiseImg(){
       home._railWired = true;
       home.addEventListener('click', dmRailHome);
     }
+    teamRail();
     const keys = dmRailMembers();
     if(!keys.length){
-      list.innerHTML = '<div class="dm-rail-empty" title="No private conversations yet">-</div>';
+      list.innerHTML = '<div class="dm-rail-empty" title="No conversations yet">-</div>';
       return;
     }
     list.innerHTML = keys.map(function(peerId){
@@ -7223,8 +7239,8 @@ function clearDisguiseImg(){
       const active = dmActivePeer === peerId;
       return '<button type="button" class="dm-rail-user' + (active ? ' active' : '') + '"'
         + ' data-rail-dm="' + escapeHtml(peerId) + '"'
-        + ' title="' + escapeHtml(name) + ' - open your private conversation"'
-        + ' aria-label="Open your private conversation with ' + escapeHtml(name) + '">'
+        + ' title="' + escapeHtml(name) + ' - open your conversation"'
+        + ' aria-label="Open your conversation with ' + escapeHtml(name) + '">'
         + '<img class="avatar" src="' + escapeHtml(pfp || defaultAvatarDataUrl(name)) + '" alt="">'
         + (rank ? rankBadgeHtml(rank) : '')
         + (unread ? '<span class="dm-rail-unread">' + (unread > 99 ? '99+' : unread) + '</span>' : '')
@@ -7255,7 +7271,7 @@ function clearDisguiseImg(){
   /* The rail's home entry: back to the PUBLIC chat. Never a DM with yourself. */
   function dmRailHome(){
     const panel = document.getElementById('dmPanel');
-    if(panel && !panel.hidden) dmCloseConversation();
+    if(teamActive || (panel && !panel.hidden)) dmCloseConversation();
     renderDmRail();
   }
 
@@ -7994,7 +8010,7 @@ function clearDisguiseImg(){
             + `<div class="chat-message-body"><span class="chat-message-name">${escapeHtml(mine ? 'You' : message.name)}</span>`
             + rankBadgeHtml(message.rank) + cosBadgeHtml(message) + stamp + txt + img + `</div></div>`;
         }).join('')
-      : '<p class="dm-empty">No messages yet. Say hello \u2014 this conversation is private.</p>';
+      : '<p class="dm-empty">No messages yet. Say hello.</p>';
     feed.innerHTML = rows
       + (dmSystemNotice ? `<p class="chat-system">${escapeHtml(dmSystemNotice)}</p>` : '');
     dmScrollBottom();
@@ -8260,6 +8276,7 @@ function clearDisguiseImg(){
     const live = dmPeerFromRoster(key);
     dmEnsureThread(key, live && live.name, live && live.rank, live && live.pfp);
     saveDmThreads();
+    teamHide();
     dmActivePeer = key;
     dmSystemNotice = '';
     dmClearAttachment();
@@ -8289,6 +8306,7 @@ function clearDisguiseImg(){
   /* Return to the public chat. The pair channel is released again, so the set of
      subscriptions stays bounded; the inbox nudge still delivers anything new. */
   function dmCloseConversation(){
+    teamHide();
     const peerId = dmActivePeer;
     dmActivePeer = null;
     dmSystemNotice = '';
@@ -8307,10 +8325,211 @@ function clearDisguiseImg(){
   window.dmOpenConversation = dmOpenConversation;
   window.dmCloseConversation = dmCloseConversation;
 
+  /* ══ THE TEAM ROOM ══
+     One room for mods, devs and owners. It is always there, and the server keeps
+     its last 100 messages. The server decides who may come in and that only an
+     owner may delete, clear or lock; what is hidden here is only for tidiness. */
+  const TEAM_CHANNEL = 'idkgg-team-v1', TEAM_SEEN_KEY = 'idkgg_team_seen_v1';
+  function isTeam(){ return !!server && (hasOwnerPowers() || isModRank()); }
+  function teamLoad(){
+    return server.ask('hist', {ch:TEAM_CHANNEL}).then(function(r){
+      teamMessages = r.list; teamLocked = !!r.locked;
+      teamRender();
+    }).catch(function(){});
+  }
+  /* Called whenever the rank or the connection changes. */
+  function teamSync(again){
+    if(!server || !client || !server.up()) return;
+    if(!isTeam()){
+      if(!teamOn) return;
+      teamOn = false; teamMessages = []; teamLocked = false;
+      client.unsubscribe({channels:[TEAM_CHANNEL]});
+      if(teamActive) dmCloseConversation();
+      teamRail();
+      return;
+    }
+    if(teamOn && !again) return;
+    teamOn = true;
+    client.subscribe({channels:[TEAM_CHANNEL]});
+    teamLoad();
+  }
+  function teamSeen(){ try{ return Number(localStorage.getItem(TEAM_SEEN_KEY)) || 0; }catch(e){ return 0; } }
+  function teamUnread(){
+    const since = teamSeen();
+    return teamMessages.filter(function(m){ return m.fromId !== myId && m.sentAt > since; }).length;
+  }
+  function teamRail(){
+    const btn = document.getElementById('chatRailTeam');
+    if(!btn) return;
+    const n = teamActive ? 0 : teamUnread();
+    btn.hidden = !isTeam();
+    btn.classList.toggle('active', teamActive);
+    btn.innerHTML = 'TEAM' + (n ? `<span class="dm-rail-unread">${n > 99 ? '99+' : n}</span>` : '');
+    if(!btn._wired){ btn._wired = true; btn.addEventListener('click', teamOpen); }
+  }
+  function teamOpen(){
+    if(!isTeam()) return;
+    if(!document.getElementById('teamPanel')) window.openLiveChat();
+    const panel = document.getElementById('teamPanel');
+    if(!panel) return;                 // chat unavailable (for example, banned)
+    dmCloseConversation();
+    teamActive = true;
+    panel.hidden = false;
+    popupOverlay.querySelector('.popup').classList.add('dm-open');
+    teamRender();
+    const box = document.getElementById('teamFeed'), input = document.getElementById('teamInput');
+    box.scrollTop = box.scrollHeight;
+    if(!input.disabled) input.focus();
+  }
+  function teamHide(){
+    if(!teamActive) return;
+    teamActive = false;
+    const panel = document.getElementById('teamPanel');
+    if(panel) panel.hidden = true;
+    popupOverlay.querySelector('.popup').classList.remove('dm-open');
+  }
+  function teamRender(){
+    if(teamActive){
+      const last = teamMessages.reduce(function(at, m){ return Math.max(at, m.sentAt || 0); }, teamSeen());
+      try{ localStorage.setItem(TEAM_SEEN_KEY, String(last)); }catch(e){}
+    }
+    teamRail();
+    const feed = document.getElementById('teamFeed');
+    if(!feed) return;
+    const own = isOwnerRank(), shut = teamLocked && !own;
+    const atBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 60, top = feed.scrollTop;
+    feed.innerHTML = (teamMessages.map(function(m){
+      return `<div class="chat-message dm-message${m.fromId === myId ? ' dm-mine' : ''}${own ? ' has-delete' : ''}">${avatarHtml(m.pfp, m.name, 26)}`
+        + `<div class="chat-message-body"><span class="chat-message-name">${escapeHtml(m.fromId === myId ? 'You' : m.name)}</span>${rankBadgeHtml(m.rank)}${chatStampHtml(m)}${chatTextHtml(m)}</div>`
+        + `${own ? `<button class="chat-delete-btn" type="button" data-team-del="${escapeHtml(m.id)}" title="Delete this message" aria-label="Delete this message">\u2715</button>` : ''}</div>`;
+    }).join('') || '<p class="dm-empty">This room is for mods, devs and owners. Nobody else can see it.</p>')
+      + (teamNotice ? `<p class="chat-system">${escapeHtml(teamNotice)}</p>` : '');
+    feed.scrollTop = atBottom ? feed.scrollHeight : top;
+    const here = onlineUsers.filter(function(u){ return ['owner', 'dev', 'mod'].indexOf(u.rank) !== -1; }).length;
+    document.getElementById('teamStatus').textContent = teamLocked ? 'LOCKED' : here + ' ONLINE';
+    const input = document.getElementById('teamInput');
+    input.disabled = shut;
+    document.getElementById('teamSend').disabled = shut;
+    input.placeholder = shut ? 'An owner has locked this room' : 'Message the team';
+    const acts = document.getElementById('teamActs'), want = own ? (teamLocked ? 'locked' : 'open') : '';
+    if(acts.dataset.for !== want){     // left alone otherwise, so a new message cannot undo SURE?
+      acts.dataset.for = want;
+      acts.innerHTML = own ? `<button class="owner-btn-mini" type="button" data-team="lock">${teamLocked ? 'UNLOCK' : 'LOCK'}</button><button class="owner-btn-mini" type="button" data-team="clear">CLEAR</button>` : '';
+    }
+  }
+  function teamSay(text){
+    teamNotice = text;
+    teamRender();
+    const feed = document.getElementById('teamFeed');
+    if(feed) feed.scrollTop = feed.scrollHeight;
+    setTimeout(function(){ if(teamNotice === text){ teamNotice = ''; teamRender(); } }, 7000);
+  }
+  function teamTell(m){ return server.ask('pub', {ch:TEAM_CHANNEL, m:m}); }
+  function teamReceive(m){
+    if(!teamOn || !m) return;
+    if(m.action === 'delete') teamMessages = teamMessages.filter(function(x){ return x.id !== m.messageId; });
+    else if(m.action === 'clear') teamMessages = [];
+    else if(m.action === 'lock') teamLocked = !!m.on;
+    else if(m.id && !teamMessages.some(function(x){ return x.id === m.id; })){
+      teamMessages = teamMessages.concat(m).slice(-100);
+      if(!teamActive && m.fromId !== myId) teamToast(m);
+    }
+    teamRender();
+  }
+  function teamToast(m){
+    if(!chatToastContainer || getNotifDisabled()) return;
+    playChatNotifySound();
+    const toast = document.createElement('div');
+    toast.className = 'chat-toast chat-toast-team';
+    toast.innerHTML = `<div class="chat-toast-name"><span class="dot"></span>${avatarHtml(m.pfp, m.name, 18)}${escapeHtml(m.name)}${rankBadgeHtml(m.rank, 'margin-left:2px')}${chatStampHtml(m)}</div>`
+      + `<div class="chat-toast-text"><strong style="color:#ffd66b">TEAM</strong> ${escapeHtml(m.text || '')}</div>`;
+    toast.addEventListener('click', function(){ toast.remove(); teamOpen(); });
+    chatToastContainer.appendChild(toast);
+    setTimeout(function(){ toast.remove(); }, 5200);
+  }
+  function teamWire(){
+    const refused = function(e){ teamSay(e.message); };
+    document.getElementById('teamBackBtn').addEventListener('click', dmCloseConversation);
+    document.getElementById('teamForm').addEventListener('submit', function(event){
+      event.preventDefault();
+      const input = document.getElementById('teamInput'), text = input.value.trim();
+      if(!text) return;
+      input.value = '';
+      teamTell({id:`${myId}-${Date.now()}-${Math.random().toString(36).slice(2,7)}`, text:text}).catch(function(e){
+        if(!input.value) input.value = text;
+        teamSay('Not sent. ' + e.message);
+      });
+    });
+    document.getElementById('teamFeed').addEventListener('click', function(event){
+      const btn = event.target.closest('[data-team-del]');
+      if(btn) teamTell({action:'delete', messageId:btn.dataset.teamDel}).catch(refused);
+    });
+    document.getElementById('teamActs').addEventListener('click', function(event){
+      const btn = event.target.closest('[data-team]');
+      if(!btn) return;
+      if(btn.dataset.team === 'lock') return teamTell({action:'lock', on:!teamLocked}).catch(refused);
+      if(btn.textContent === 'CLEAR'){
+        btn.textContent = 'SURE?';
+        setTimeout(function(){ btn.textContent = 'CLEAR'; }, 4000);
+        return;
+      }
+      btn.textContent = 'CLEAR';
+      teamTell({action:'clear'}).catch(refused);
+    });
+    teamRender();
+  }
+
+  /* ══ READING DMS ══
+     For owners only: the server refuses everybody else. The line at the top of
+     every DM and the privacy policy both tell players about it. */
+  let dmWatch = null;                  // the conversation being read: {ch, who, list}
+  const watchNames = function(who){ return who.map(function(w){ return `<b>${escapeHtml(w.name)}</b>${rankBadgeHtml(w.rank)}`; }).join(' &amp; '); };
+  function watchFailed(e){
+    showPopup('DMS', `<p style="text-align:center;padding:.8rem .3rem;color:#ffadad">${escapeHtml(e.message)}</p>`
+      + (e.why === 'code' ? '<p class="moderation-note">In chat, type <code>/setownercode</code> followed by a new code. Then come back here.</p>' : ''));
+  }
+  window.openDmList = function(){
+    if(!server || !isOwnerRank()) return;
+    dmWatch = null;
+    server.ask('dms').then(function(r){
+      showPopup('DMS', r.list.map(function(c, i){
+        return `<div class="ban-row plain"><span>${watchNames(c.who)}</span><small class="inline">${c.n} message${c.n === 1 ? '' : 's'} \u00b7 ${escapeHtml(actionLogTime(Date.now() - c.ago))}</small>`
+          + `<span class="ban-acts"><button type="button" data-read-dm="${i}">READ</button></span></div>`;
+      }).join('') || '<p class="moderation-note">Nobody has sent a DM yet. Ones sent before this was added are not shown.</p>');
+      document.querySelectorAll('[data-read-dm]').forEach(function(btn){
+        btn.addEventListener('click', function(){ readDm(r.list[Number(btn.dataset.readDm)]); });
+      });
+    }).catch(watchFailed);
+  };
+  function readDm(c){
+    server.ask('readdm', {ch:c.ch}).then(function(r){
+      dmWatch = {ch:c.ch, who:c.who, list:r.list};
+      showPopup('DMS', `<div style="display:flex;align-items:center;gap:.6rem;margin-bottom:.6rem"><button class="owner-btn-mini" type="button" onclick="openDmList()">\u2190 ALL DMS</button><span>${watchNames(c.who)}</span></div>`
+        + '<div id="dmWatchFeed" style="display:grid;gap:.45rem;max-height:55vh;overflow-y:auto"></div>');
+      renderDmWatch();
+    }).catch(watchFailed);
+  }
+  function renderDmWatch(){
+    const feed = document.getElementById('dmWatchFeed');
+    if(!feed || !dmWatch) return;
+    feed.innerHTML = dmWatch.list.map(function(m){
+      const img = m.image ? `<img class="chat-image" src="${escapeHtml(m.image)}" alt="${escapeHtml(m.imageName || 'image')}">` : '';
+      return `<div class="chat-message">${avatarHtml(m.pfp, m.name, 26)}<div class="chat-message-body"><span class="chat-message-name">${escapeHtml(m.name)}</span>${rankBadgeHtml(m.rank)}`
+        + ` <span class="chat-time">${escapeHtml(dmLogTime(m.sentAt))}</span>${chatTextHtml(m)}${img}</div></div>`;
+    }).join('');
+    feed.scrollTop = feed.scrollHeight;
+  }
+  function receiveDmWatch(m){
+    if(!dmWatch || !m || dmChannelFor(m.fromId, m.toId) !== dmWatch.ch || dmWatch.list.some(function(x){ return x.id === m.id; })) return;
+    dmWatch.list = dmWatch.list.concat(m).slice(-100);
+    renderDmWatch();
+  }
+
   /* The chat popup is torn down by closePopup(), so the conversation view must
      be reset with it \u2014 otherwise a later DM would be treated as "on screen"
      and never raise an unread badge. */
   window.__idkggDmOnPopupClose = function(){
+    teamHide();
     const peerId = dmActivePeer;
     dmActivePeer = null;
     dmSystemNotice = '';
@@ -8981,6 +9200,7 @@ function clearDisguiseImg(){
       +`<aside id="dmRail" aria-label="Direct message conversations">`
         +`<div class="dm-rail-label">DMS</div>`
         +`<button type="button" class="dm-rail-home" id="chatRailHome" title="Back to the main chat" aria-label="Back to the main chat"></button>`
+        +`<button type="button" class="dm-rail-team" id="chatRailTeam" title="The team room, for mods, devs and owners" aria-label="Team room" hidden></button>`
         +`<div class="dm-rail-sep"></div>`
         +`<div class="dm-rail-list" id="chatRailList"></div>`
       +`</aside>`
@@ -9008,6 +9228,7 @@ function clearDisguiseImg(){
           +`<div class="dm-head-who" id="dmHeaderName"></div>`
           +`<span class="dm-head-status" id="dmHeaderStatus"></span>`
         +`</div>`
+        +`${server ? '<p class="dm-told">Owners of this site can read messages sent here.</p>' : ''}`
         +`<div id="dmFeed" aria-live="polite"></div>`
         +`<div id="dmAttachError" hidden></div>`
         +`<div id="dmAttachPreview" hidden>`
@@ -9018,9 +9239,23 @@ function clearDisguiseImg(){
         +`<form id="dmForm">`
           +`<button type="button" id="dmAttachBtn" title="Attach an image or GIF" aria-label="Attach an image or GIF">+</button>`
           +`<input id="dmAttachInput" type="file" accept="image/*" hidden>`
-          +`<input id="dmInput" type="text" maxlength="300" autocomplete="off" placeholder="Send a private message">`
+          +`<input id="dmInput" type="text" maxlength="300" autocomplete="off" placeholder="Send a message">`
           +`<button id="dmSend" type="submit">SEND</button>`
           +`<div id="dmCmdMenu" hidden></div>`
+        +`</form>`
+      +`</div>`
+      // ── TEAM ROOM ── laid out like a DM; filled in by teamOpen()
+      +`<div id="teamPanel" hidden>`
+        +`<div class="dm-head">`
+          +`<button type="button" id="teamBackBtn" title="Back to the public chat">\u2190 BACK TO CHAT</button>`
+          +`<div class="dm-head-who"><span class="dm-head-name">TEAM ROOM</span></div>`
+          +`<span class="dm-head-status" id="teamStatus"></span>`
+          +`<span class="team-acts" id="teamActs"></span>`
+        +`</div>`
+        +`<div id="teamFeed" aria-live="polite"></div>`
+        +`<form id="teamForm">`
+          +`<input id="teamInput" type="text" maxlength="300" autocomplete="off" aria-label="Message the team">`
+          +`<button id="teamSend" type="submit">SEND</button>`
         +`</form>`
       +`</div>`
       +`<form id="liveChatForm">`
@@ -9055,6 +9290,7 @@ function clearDisguiseImg(){
     dmWireForm();
     dmWireAttach();
     dmWireCmdMenu();
+    teamWire();
     const chatForm = document.getElementById('liveChatForm');
     const chatInput = document.getElementById('liveChatInput');
     if(chatInput && !chatInput.disabled) chatInput.focus();
@@ -10305,6 +10541,7 @@ function clearDisguiseImg(){
         +`<div class="owner-panel-row">`
           +`<button class="owner-btn owner-btn-warn" type="button" id="ownerClearBtn">CLEAR CHAT</button>`
           +`${server ? '<button class="owner-btn owner-btn-danger" type="button" onclick="openBansList()">BANS &amp; MUTES</button>' : ''}`
+          +`${server && isOwnerRank() ? '<button class="owner-btn" type="button" onclick="openDmList()">READ DMS</button>' : ''}`
         +`</div>`
         +`<div class="owner-panel-row">`
           +`<select id="ownerTargetSelect" aria-label="Choose a user"></select>`
@@ -10325,7 +10562,8 @@ function clearDisguiseImg(){
         // == DM METADATA LOG (owner-only, read-only) ==
         // Sits directly beside the action log, in the same collapsible style.
         // Rendered ONLY for the owner; the list is wiped for every other rank.
-        +`<div class="owner-panel-log dm-log-wrap" id="dmLogWrap">`
+        // An owner has READ DMS above instead, which covers everybody.
+        +`<div class="owner-panel-log dm-log-wrap" id="dmLogWrap"${server && isOwnerRank() ? ' hidden' : ''}>`
           +`<div class="action-log-head">`
             +`<button class="dm-log-toggle" type="button" id="dmLogToggle" aria-expanded="true" aria-controls="dmLogBody" title="Collapse the DM metadata log">`
               +`<span class="owner-panel-chevron" id="dmLogChevron">&#9662;</span>`
@@ -10560,6 +10798,7 @@ function clearDisguiseImg(){
     // The RANKS button exists only for an owner — injected here, removed for
     // every other rank, so it is never merely hidden.
     renderRanksButton();
+    teamSync();
     if(rankBadge){
       const def = rankDef(myRank);
       const ranked = !!(def && def.enabled !== false);
@@ -11685,6 +11924,8 @@ function clearDisguiseImg(){
             }
             if(event.channel === MODERATION_CHANNEL) receiveModeration(event.message);
             if(event.channel === ANNOUNCE_CHANNEL) receiveAnnouncement(event.message);
+            if(event.channel === TEAM_CHANNEL) teamReceive(event.message);
+            if(event.channel === 'dm-watch') receiveDmWatch(event.message);
             // A private message arrives on its own pair channel; the body-less
             // nudge arrives on this user's personal inbox channel. Both are
             // routed here, and neither ever touches the public feed.
@@ -11703,6 +11944,7 @@ function clearDisguiseImg(){
               // is back, so the user reappears online without waiting a tick.
               if(isUserOnline()) publishIdentity();
               refreshRoster();
+              teamSync(true);
               // PubNub replays whatever was missed by itself. The server is asked for it.
               if(server && droppedOut){
                 droppedOut = false;
@@ -18093,6 +18335,28 @@ window.__idkggClicker = {
 <script id="idk-ulog-data" type="application/json">
 [
   {
+    "version": "v44",
+    "date": "2026-12-22",
+    "dateLabel": "22 Dec 2026",
+    "groups": [
+      {
+        "name": "Site",
+        "icon": "\u2709\ufe0f",
+        "color": "#7ec8ff",
+        "items": [
+          {
+            "id": "v44-01",
+            "icon": "\u2709\ufe0f",
+            "color": "#7ec8ff",
+            "title": "New contact address",
+            "tag": "Improved",
+            "body": "The email under <b>Contact</b> at the bottom of the page has changed, so please use the new one."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "v43",
     "date": "2026-12-22",
     "dateLabel": "22 Dec 2026",
@@ -18893,9 +19157,9 @@ window.__idkggClicker = {
             "id": "v29-18",
             "icon": "✉",
             "color": "#55ffc0",
-            "title": "Private messages",
+            "title": "Direct messages",
             "tag": "New",
-            "body": "Click <b>DM</b> next to anyone's name to open a private conversation. Your conversations live in a rail on the left, with unread badges so you never miss a reply."
+            "body": "Click <b>DM</b> next to anyone's name to open a conversation. Your conversations live in a rail on the left, with unread badges so you never miss a reply."
           },
           {
             "id": "v29-19",

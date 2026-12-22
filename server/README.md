@@ -35,6 +35,11 @@ On another Cloudflare account the address will be different, so put the new one 
 - **Ban, kick or mute:** click the online button, then MANAGE next to a name. Or type `/ban Name 60` (minutes), or
   `/ban Name` to ban until you lift it.
 - **Unban, or ban somebody who has left:** BANS & MUTES, or `/bans` and `/unban Name`.
+- **Team room:** mods, devs and owners have a TEAM button on the left of the chat. Nobody else can see that room. Only
+  owners can delete messages there, clear it, or lock it so that only owners can write.
+- **Reading DMs:** owners only, with READ DMS in the owner panel, once the original owner code has been replaced. A line
+  above every DM and the privacy policy tell players that owners can read them, so please leave both in. DMs sent before
+  that notice existed are not shown.
 - **Forgotten your owner code?** On Cloudflare, open the worker's Settings, then Variables and Secrets, and add a secret
   called `OWNER_CODE`. That code will always work. Then use `/setownercode` to choose a new one.
 
@@ -75,8 +80,8 @@ games but not chat. No server can prevent that.
 
 ## What it stores
 
-Names, ranks, bans, the last 100 chat messages, the last 100 messages of each private conversation (for up to 30 days)
-and the last 100 staff actions. Also each player's saved progress, until they have been away for 400 days. Internet
+Names, ranks, bans, the last 100 chat messages, the last 100 messages of each DM conversation and of the team
+room (for up to 30 days) and the last 100 staff actions. Also each player's saved progress, until they have been away for 400 days. Internet
 addresses are never stored, only a scrambled code that recognises the same network.
 
 ## What the free plan allows
