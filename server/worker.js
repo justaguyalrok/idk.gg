@@ -74,6 +74,7 @@ export class Hub extends DurableObject {
       CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT);
       CREATE TABLE IF NOT EXISTS devices (id TEXT PRIMARY KEY, token TEXT UNIQUE, name TEXT DEFAULT '',
         rank TEXT DEFAULT '', first INTEGER, last INTEGER);
+      CREATE INDEX IF NOT EXISTS devices_rank ON devices (rank) WHERE rank<>'';
       CREATE TABLE IF NOT EXISTS device_nets (device TEXT, net TEXT, at INTEGER, PRIMARY KEY (device, net));
       CREATE TABLE IF NOT EXISTS limits (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, device TEXT, name TEXT,
         until INTEGER, lock_until INTEGER DEFAULT 0, turned INTEGER DEFAULT 0, by_name TEXT, at INTEGER);
@@ -86,7 +87,7 @@ export class Hub extends DurableObject {
     this.salt = this.load('salt');
     if (!this.salt) this.save('salt', this.salt = randomText(32));
     this.ranks = this.load('ranks') || { defs: [], modEnabled: true };
-    this.pruned = 0;
+    this.pruned = this.load('pruned') || 0;
   }
 
   /* ── small helpers ── */
@@ -177,7 +178,7 @@ export class Hub extends DurableObject {
     for (const [k, b] of this.buckets) if (now - b.at > 30 * MIN) this.buckets.delete(k);
     for (const [k, until] of this.kicks) if (until < now) this.kicks.delete(k);
     if (now - this.pruned < 360 * MIN) return;
-    this.pruned = now;
+    this.save('pruned', this.pruned = now);
     this.sql.exec('DELETE FROM limits WHERE until<?', now - DAY);
     this.sql.exec('DELETE FROM limit_nets WHERE limit_id NOT IN (SELECT id FROM limits)');
     this.sql.exec('DELETE FROM messages WHERE at<?', now - 30 * DAY);
@@ -238,6 +239,9 @@ export class Hub extends DurableObject {
     let d = m.token ? this.row('SELECT * FROM devices WHERE token=?', await sha256(String(m.token))) : null;
     let token = '';
     if (!d) {
+      // Made first: from here on nothing waits, so a ban cannot land between the checks.
+      token = randomText(32);
+      const hash = await sha256(token);
       /* Someone new, or someone who cleared their browser to look new. While a
          ban covers this network, the two cannot be told apart, so neither gets
          in. An owner or dev can pass by giving their code. A mod's is not
@@ -254,9 +258,8 @@ export class Hub extends DurableObject {
       }
       if (!this.allow('new:' + peer.net, 300, 10e3)) throw new Refused('Too many new players at once. Try again in a minute.');
       const free = DEVICE_ID.test(m.id) && !this.row('SELECT 1 FROM devices WHERE id=?', m.id);
-      token = randomText(32);
       d = { id: free ? m.id : `idkgg-${randomText(7)}-${randomText(7)}`, name: '', rank };
-      this.sql.exec('INSERT INTO devices (id, token, rank, first, last) VALUES (?,?,?,?,?)', d.id, await sha256(token), rank, now, now);
+      this.sql.exec('INSERT INTO devices (id, token, rank, first, last) VALUES (?,?,?,?,?)', d.id, hash, rank, now, now);
     }
     this.sql.exec('INSERT INTO device_nets VALUES (?,?,?) ON CONFLICT DO UPDATE SET at=excluded.at', d.id, peer.net, now);
 
@@ -349,7 +352,8 @@ export class Hub extends DurableObject {
     if (tabs.some(p => p.online)) this.presence('state-change', tabs[0]);
     this.cast(MOD, { id: `rank-${id}-${Date.now()}`, action: 'rank', targetId: id, rank: this.shown(rank), issuedAt: Date.now() });
   }
-  /* Codes only ever go to an owner. */
+  /* Codes only ever go to an owner. Every visitor asks for this, and the free plan counts rows read,
+     so the devices_rank index matters: without it each visit reads every player there has ever been. */
   ranksFor(peer) {
     const assign = {};
     for (const d of this.rows(`SELECT id, rank FROM devices WHERE rank<>'' AND rank NOT IN ('owner','dev')`)) assign[d.id] = { r: d.rank, t: 1 };
@@ -500,6 +504,11 @@ export class Hub extends DurableObject {
     peer.subs.add(ch);
     // Somebody new sees everyone's money and colours at once.
     if (ch === MOD && fresh) for (const { out } of this.shows.values()) this.send(peer, { t: 'msg', ch, m: { ...out, issuedAt: Date.now() } });
+    if (ch.startsWith(INBOX) && fresh) {
+      // Hand over any word left while they were away. The page then fetches the conversation.
+      for (const r of this.rows('SELECT body FROM messages WHERE ch=? ORDER BY seq', ch)) this.send(peer, { t: 'msg', ch, m: JSON.parse(r.body) });
+      this.sql.exec('DELETE FROM messages WHERE ch=?', ch);
+    }
     if (ch !== USERS) return {};
     if (!peer.online) {
       const first = !this.tabs(peer.id).some(p => p.online);
@@ -558,6 +567,11 @@ export class Hub extends DurableObject {
     if (EFFECTS.includes(m.fx)) out.fx = m.fx;
     if (image) { out.image = image; out.imageName = String(m.imageName || 'image').slice(0, 80); }
     this.keep(ch, out, 100);
+    if (to && !this.tabs(to).length) {
+      // Nobody home, so leave word, once per sender. It says who wrote, never what.
+      this.sql.exec('DELETE FROM messages WHERE ch=? AND id=?', INBOX + to, peer.id);
+      this.keep(INBOX + to, { id: peer.id, fromId: peer.id, fromName: peer.name, fromRank: this.shown(peer.rank), fromPfp: peer.pfp, msgId: id, sentAt: out.sentAt }, 20);
+    }
     this.cast(ch, out, to ? null : p => !this.limited(p, 'chat-ban'));
     return {};
   }

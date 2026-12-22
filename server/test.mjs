@@ -106,6 +106,22 @@ is('nobody else can listen', (await bob.ask('sub', { ch: pair })).ok, false);
 is('nobody else can read it', (await bob.ask('hist', { ch: pair })).ok, false);
 is('nobody else can write in it', (await bob.publish(pair, { text: 'boo' })).ok, false);
 
+// ... to somebody who is away
+const dot = await player('192.0.2.31', 'Dot'), INBOX = `idkgg-dminbox-v2-${dot.id}`;
+dot.leave(); await pause(200);
+for (const text of ['are you there', 'never mind']) await zed.publish(PRIVATE(zed, dot), { text });
+const dot2 = await player('192.0.2.31', 'Dot', { token: dot.token });
+await dot2.ask('sub', { ch: INBOX });
+is('word is left for somebody who is away', dot2.on(INBOX).map(m => [m.fromName, m.fromId === zed.id]), [['Zed', true]]);
+is('it does not say what was written', /there|never/.test(JSON.stringify(dot2.on(INBOX))), false);
+is('the messages are waiting', (await dot2.ask('hist', { ch: PRIVATE(zed, dot) })).list.map(m => m.text), ['are you there', 'never mind']);
+await zed.publish(PRIVATE(zed, dot), { text: 'oh, hello' });
+dot2.leave(); await pause(200);
+const dot3 = await player('192.0.2.31', 'Dot', { token: dot.token });
+await dot3.ask('sub', { ch: INBOX });
+is('word is given once, and not left for somebody who was there', dot3.on(INBOX), []);
+dot3.leave();
+
 /* Mutes, chat bans and pictures */
 await owner.act('mute', bob);
 await pause();

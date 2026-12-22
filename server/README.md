@@ -3,9 +3,11 @@
 This small server makes bans and kicks real. It decides who may connect, checks every rank itself, and carries the chat,
 the online list and private messages. A banned player has nothing to connect to, and nobody can fake an owner command.
 
-While `IDK_SERVER` in `index.html` is blank, none of this is used and the site runs on PubNub as before.
+It runs at **https://idkgg-server.idkgg.workers.dev**, and the site finds it through `IDK_SERVER` in `index.html`. Open that
+address wherever people play: it should say *The IDK.GG server is running.* Where a filter blocks it, the games still work
+but chat and bans do not. Leave `IDK_SERVER` blank and the site goes back to PubNub, where none of the below applies.
 
-## Putting it online
+## Changing it, or putting it online again
 
 It runs on [Cloudflare Workers](https://workers.cloudflare.com). The free plan is enough and needs no card.
 
@@ -17,14 +19,10 @@ It runs on [Cloudflare Workers](https://workers.cloudflare.com). The free plan i
 npx wrangler deploy
 ```
 
-Either way you get an address such as `https://idkgg-server.your-name.workers.dev`. Open it in a browser wherever people
-play. It should say *The IDK.GG server is running.* If a school blocks it, chat and bans will not work there.
+Bans, ranks and chat are kept when a new version goes up. To try a change out first, add `--name idkgg-trial`, which makes a
+separate server with nothing in it. Delete that one when you are done with it.
 
-Then put the address in `index.html`, starting with `wss://`:
-
-```js
-const IDK_SERVER = 'wss://idkgg-server.your-name.workers.dev';
-```
+On another Cloudflare account the address will be different, so put the new one in `index.html`, starting with `wss://`.
 
 ## Using it
 
@@ -54,6 +52,12 @@ A game's own web address can still be opened directly. No server can prevent tha
 
 Names, ranks, bans, the last 100 chat messages, the last 100 messages of each private conversation (for up to 30 days) and
 the last 100 staff actions. Internet addresses are never stored, only a scrambled code that recognises the same network.
+
+## What the free plan allows
+
+One server running all day uses about 85% of a day's free running time, so do not leave a second one in use on the same
+account. The rest has plenty of room: opening the site reads about 120 of the 5 million database rows allowed each day. If a
+limit is ever reached, the games still open, but chat and the server's bans stop until midnight UTC.
 
 ## Checking a change
 

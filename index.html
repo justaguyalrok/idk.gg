@@ -2813,13 +2813,12 @@ button.chat-side-main:focus-visible{outline:2px solid var(--pulsar);outline-offs
 </section>
 <script id="idk-server-client">
 /* ══ THE IDK.GG SERVER ══
-   While IDK_SERVER is blank the site works through PubNub, as it always has.
-   With the server's address here (server/README.md says how to get one), chat,
-   the online list, private messages, ranks, bans and kicks go through it
-   instead. The server refuses a banned player itself, so there is nothing in
-   the browser to clear, and it checks every rank itself, so nobody can fake an
-   owner command. */
-const IDK_SERVER = '';   // for example 'wss://idkgg-server.your-name.workers.dev'
+   Chat, the online list, private messages, ranks, bans and kicks all go through
+   the server at this address (server/README.md explains it). It refuses a banned
+   player itself, so there is nothing in the browser to clear, and it checks every
+   rank itself, so nobody can fake an owner command.
+   Left blank, the site falls back to PubNub, which can do neither. */
+const IDK_SERVER = 'wss://idkgg-server.idkgg.workers.dev';
 
 window.__idkServer = (function(address){
   if(!address) return null;
@@ -4991,7 +4990,7 @@ function openTabCloak(){showPopup('TAB CLOAK',
     +`<button class="preset-btn" onclick="applyPreset('Khan Academy','https://cdn.kastatic.org/images/favicon.ico')"><img src="https://cdn.kastatic.org/images/favicon.ico" onerror="this.style.display='none'">Khan Academy</button>`
   +`</div>`);}
 function showContact(){showPopup('CONTACT',`<p>Discord: <a href="https://discord.gg/NAFw4ykZ7n" target="_blank">discord.gg/NAFw4ykZ7n</a></p><p>Email: <a href="mailto:gn.math.business@gmail.com">gn.math.business@gmail.com</a></p>`);}
-function loadPrivacy(){showPopup('PRIVACY POLICY',`<h2>PRIVACY POLICY</h2><p>Last updated February 20, 2026</p><p>This Privacy Notice for gn-math describes how and why we might process your personal information.</p><h3>KEY POINTS</h3><p><strong>Personal data:</strong> Processed based on your interactions.</p><p><strong>Sensitive data:</strong> Not collected.</p><p><strong>Third parties:</strong> Not collected.</p><p>Questions? <a href="https://discord.gg/NAFw4ykZ7n" target="_blank">discord.gg/NAFw4ykZ7n</a></p>`);}
+function loadPrivacy(){showPopup('PRIVACY POLICY',`<h2>PRIVACY POLICY</h2><p>Last updated December 22, 2026</p><p>This Privacy Notice for gn-math describes how and why we might process your personal information.</p><h3>KEY POINTS</h3><p><strong>Personal data:</strong> Processed based on your interactions.</p><p><strong>Chat:</strong> The IDK.GG server, which runs on Cloudflare, keeps your name, rank and any ban, the last 100 chat messages, and the last 100 messages of each private conversation, for up to 30 days. It does not keep your internet address, only a scrambled code that recognises the same network.</p><p><strong>Sensitive data:</strong> Not collected.</p><p><strong>Third parties:</strong> Not collected.</p><p>Questions? <a href="https://discord.gg/NAFw4ykZ7n" target="_blank">discord.gg/NAFw4ykZ7n</a></p>`);}
 function loadDMCA(){showPopup('DMCA',`<p>Own a game on <strong>gn-math</strong> and want it removed?</p><ol><li><a href="https://discord.gg/D4c9VFYWyU" target="_blank">Discord</a> → DM <strong>breadbb</strong> <strong>[INSTANT]</strong></li><li>Email <a href="mailto:gn.math.business@gmail.com">gn.math.business@gmail.com</a> — subject: <code>!DMCA</code> <strong>[DELAYED]</strong></li></ol><p>Include proof of ownership.</p>`);}
 
 let _statsCache=null;
@@ -5923,6 +5922,7 @@ function clearDisguiseImg(){
   // and drive the automatic reconnect + missed-message recovery on resume.
   let lastChatAt = 0;
   let connectionHealthy = false;
+  let droppedOut = false;        // the connection has been lost since the chat was last up to date
   let reconnectTimer = null;
   let reconnectAttempts = 0;
   let watchdogTimer = null;
@@ -11368,10 +11368,17 @@ function clearDisguiseImg(){
               // is back, so the user reappears online without waiting a tick.
               if(isUserOnline()) publishIdentity();
               refreshRoster();
+              // PubNub replays whatever was missed by itself. The server is asked for it.
+              if(server && droppedOut){
+                droppedOut = false;
+                fetchMissedMessages();
+                if(dmActivePeer) dmFetchHistory(dmActivePeer);
+              }
             }else if(category === 'PNNetworkDownCategory' || category === 'PNNetworkIssuesCategory'
                   || category === 'PNTimeoutCategory' || category === 'PNDisconnectedCategory'
                   || category === 'PNUnexpectedDisconnectCategory'){
               connectionHealthy = false;
+              droppedOut = true;
               scheduleReconnect();
             }
           }
@@ -17689,6 +17696,36 @@ window.__idkggClicker = {
      ══════════════════════════════════════════════════════════════════════════ -->
 <script id="idk-ulog-data" type="application/json">
 [
+  {
+    "version": "v41",
+    "date": "2026-12-22",
+    "dateLabel": "22 Dec 2026",
+    "groups": [
+      {
+        "name": "Chat",
+        "icon": "\ud83d\udee1\ufe0f",
+        "color": "#7ec8ff",
+        "items": [
+          {
+            "id": "v41-01",
+            "icon": "\ud83d\udeaa",
+            "color": "#ff8f8f",
+            "title": "Banned means banned",
+            "tag": "Fixed",
+            "body": "A banned player now stays out. Clearing the browser or opening a private window no longer gets them back in."
+          },
+          {
+            "id": "v41-02",
+            "icon": "\ud83c\udfc5",
+            "color": "#ffd66b",
+            "title": "Badges you can trust",
+            "tag": "Fixed",
+            "body": "The rank beside a name in chat is now checked, so nobody can wear an <b>OWNER</b> badge they were not given."
+          }
+        ]
+      }
+    ]
+  },
   {
     "version": "v40",
     "date": "2026-12-22",
