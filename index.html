@@ -864,6 +864,33 @@ sweep(document)})();</script>
     .moderation-blocker-card button{margin-top:1.1rem;padding:.57rem .9rem;border:1px solid rgba(255,130,130,.45);border-radius:8px;
       background:rgba(255,90,90,.1);color:#ffc1c1;font:700 .58rem 'Orbitron',monospace;letter-spacing:.1em;cursor:pointer;}
     #moderationBlockerButton[hidden]{display:none!important;}
+    #blockerStaff{margin-top:1.4rem;padding-top:1rem;border-top:1px solid rgba(255,130,130,.18);}
+    #blockerStaff input{padding:.5rem .7rem;border:1px solid rgba(255,130,130,.3);border-radius:8px;background:rgba(0,0,0,.35);
+      color:#fff;font:600 .85rem 'Rajdhani',sans-serif;outline:none;}
+    #blockerStaff button{margin:.5rem 0 0 .4rem;}
+    #blockerStaff p{min-height:1.2em;margin-top:.5rem;color:#ffadad;}
+    .mod-duration{display:flex;gap:.5rem;margin-bottom:.6rem;}
+    .mod-duration input,.mod-duration select{padding:.5rem .6rem;border:1px solid rgba(255,200,40,.24);border-radius:7px;
+      background:#151208;color:#fff;font:600 .85rem 'Rajdhani',sans-serif;outline:none;}
+    .mod-duration input{width:86px;}
+    .mod-duration input[hidden]{display:none;}
+    .mod-lock{display:flex!important;align-items:flex-start;gap:.5rem;font:600 .82rem 'Rajdhani',sans-serif!important;
+      letter-spacing:0!important;text-transform:none!important;color:rgba(255,255,255,.85)!important;cursor:pointer;}
+    .mod-lock input{margin-top:.2rem;accent-color:#ff7a6a;}
+    .mod-lock + .moderation-note{margin-top:.3rem;}
+    .ban-row{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .55rem;margin-bottom:.45rem;padding:.55rem .65rem;
+      border:1px solid rgba(255,120,100,.24);border-radius:9px;background:rgba(255,90,70,.05);font-size:.85rem;}
+    .ban-row.plain{border-color:rgba(255,255,255,.09);background:rgba(255,255,255,.025);}
+    .ban-row small{flex-basis:100%;font-size:.74rem;line-height:1.4;color:rgba(255,255,255,.55);}
+    .ban-row small.inline{flex-basis:auto;}
+    .ban-kind{padding:.14rem .36rem;border:1px solid rgba(255,130,110,.5);border-radius:5px;color:#ffb3a6;font:700 .5rem 'Orbitron',monospace;letter-spacing:.06em;}
+    .ban-acts{display:flex;flex-wrap:wrap;gap:.35rem;margin-left:auto;}
+    .ban-acts button{padding:.34rem .55rem;border:1px solid rgba(255,200,40,.32);border-radius:7px;background:rgba(255,200,40,.06);
+      color:#ffd98a;font:700 .5rem 'Orbitron',monospace;letter-spacing:.05em;cursor:pointer;}
+    .ban-acts button.ok{border-color:rgba(57,229,140,.45);background:rgba(57,229,140,.09);color:#9af3c4;}
+    .ban-acts button:hover{filter:brightness(1.25);}
+    .ban-acts button:disabled{opacity:.4;cursor:wait;}
+    .ban-note{margin-bottom:.7rem;color:#8ff0b8;text-align:center;}
 
     /* Letter-by-letter IDK.GG title */
     #loaderTitle{
@@ -2784,6 +2811,251 @@ button.chat-side-main:focus-visible{outline:2px solid var(--pulsar);outline-offs
     <button id="moderationBlockerButton" type="button" onclick="location.reload()">REJOIN SITE</button>
   </div>
 </section>
+<script id="idk-server-client">
+/* ══ THE IDK.GG SERVER ══
+   While IDK_SERVER is blank the site works through PubNub, as it always has.
+   With the server's address here (server/README.md says how to get one), chat,
+   the online list, private messages, ranks, bans and kicks go through it
+   instead. The server refuses a banned player itself, so there is nothing in
+   the browser to clear, and it checks every rank itself, so nobody can fake an
+   owner command. */
+const IDK_SERVER = '';   // for example 'wss://idkgg-server.your-name.workers.dev'
+
+window.__idkServer = (function(address){
+  if(!address) return null;
+  const USERS = 'idkgg-live-users-v2', MOD = 'idkgg-moderation-v2';
+  const TOKEN_KEY = 'idkgg_server_token_v1', DEVICE_KEY = 'idkgg_device_id_v1';
+  const LIMITS_KEY = 'idkgg_local_restrictions_v1';
+  const read = function(k){ try{ return window.localStorage.getItem(k) || ''; }catch(e){ return ''; } };
+  const write = function(k, v){ try{ window.localStorage.setItem(k, v); }catch(e){} };
+
+  let token = read(TOKEN_KEY), code = '', again = false;
+  let ws = null, ready = false, seq = 0, tries = 0, retryTimer = null, lastHeard = 0;
+  let identity = null;                 // the name and picture last sent
+  let named = false;                   // the server has accepted the name on this connection
+  const waiting = new Map();           // questions the server has not answered yet
+  const channels = new Set(), listeners = [], roster = new Map();
+  const s = {
+    id: '', rank: '', limits: {}, blocked: null, ask: ask, up: function(){ return ready; },
+    // filled in by the page
+    onwelcome: null, onrank: null, onlimits: null, onrefused: null, onname: null
+  };
+
+  function fail(message, why){ const e = new Error(message); e.why = why || ''; e.said = true; return e; }
+  function emit(kind, event){ listeners.forEach(function(l){ try{ if(l[kind]) l[kind](event); }catch(e){ console.error(e); } }); }
+  function ends(left){ const out = {}; Object.keys(left || {}).forEach(function(k){ out[k] = Date.now() + left[k]; }); return out; }
+
+  function ask(t, data, early){
+    return new Promise(function(yes, no){
+      if(!ws || ws.readyState !== 1 || (!ready && !early)) return no(fail('The live service is not connected.'));
+      const i = ++seq;
+      waiting.set(i, {yes:yes, no:no, timer:setTimeout(function(){ waiting.delete(i); no(fail('The server did not answer.')); }, 12000)});
+      ws.send(JSON.stringify(Object.assign({i:i, t:t}, data)));
+    });
+  }
+
+  function connect(){
+    clearTimeout(retryTimer); retryTimer = null;
+    if(ws) return;
+    let sock;
+    try{ sock = new WebSocket(address.replace(/\/+$/, '') + '/ws'); }catch(e){ return later(); }
+    ws = sock;
+    lastHeard = Date.now();
+    sock.onopen = function(){
+      ask('hello', {token:token, id:read(DEVICE_KEY), code:code, again:again}, true).then(welcome, function(){ sock.close(); });
+    };
+    sock.onmessage = function(e){ if(ws === sock){ lastHeard = Date.now(); try{ receive(JSON.parse(e.data)); }catch(err){ console.error(err); } } };
+    sock.onclose = function(){ if(ws === sock) dropped(); };
+  }
+  function dropped(){
+    ws = null;
+    const was = ready;
+    ready = false;
+    waiting.forEach(function(w){ clearTimeout(w.timer); w.no(fail('The live service is not connected.')); });
+    waiting.clear();
+    if(s.blocked) return;              // the block screen does its own checking
+    if(was){
+      roster.clear();
+      emit('status', {category:'PNNetworkDownCategory'});
+    }
+    later();
+  }
+  function later(){
+    if(retryTimer || s.blocked) return;
+    // Spread out, so a restart does not bring everybody back in the same second.
+    const wait = Math.min(30000, 1000 * Math.pow(2, Math.min(tries++, 5))) * (0.7 + Math.random() * 0.6);
+    retryTimer = setTimeout(function(){ retryTimer = null; connect(); }, wait);
+  }
+
+  function welcome(r){
+    if(r.token){ token = r.token; write(TOKEN_KEY, token); }
+    write(DEVICE_KEY, r.id);
+    if(s.blocked) return startAgain();   // let back in
+    tries = 0; code = ''; ready = true; named = false;
+    s.id = r.id; s.rank = r.rank; s.limits = ends(r.limits);
+    if(s.onwelcome) s.onwelcome();
+    // Pick up where a dropped connection left off.
+    if(identity) sendIdentity().catch(function(){});
+    channels.forEach(function(ch){ if(ch !== USERS) join(ch); });
+    emit('status', {category:'PNConnectedCategory'});
+  }
+  function sendIdentity(){
+    const mine = identity;
+    return ask('me', mine).then(function(){
+      // Only now, so nobody sees this player come online without a name.
+      if(!named){ named = true; if(channels.has(USERS)) join(USERS); }
+    }, function(e){
+      if(identity === mine) identity = null;
+      if(e.why === 'name' && s.onname) s.onname(e.message);
+      throw e;
+    });
+  }
+  function join(ch){
+    ask('sub', {ch:ch}).then(function(r){
+      if(!r.roster) return;
+      roster.clear();
+      r.roster.forEach(function(u){ roster.set(u.id, u); });
+      emit('presence', {channel:USERS, action:'interval'});
+    }).catch(function(){});
+  }
+
+  function receive(m){
+    if(m.i){
+      const w = waiting.get(m.i);
+      if(!w) return;
+      waiting.delete(m.i);
+      clearTimeout(w.timer);
+      return m.ok ? w.yes(m) : w.no(fail(m.error, m.why));
+    }
+    if(m.t === 'msg'){
+      // Time left is sent rather than an end time, so a wrong clock still counts it right.
+      if(m.ch === MOD && m.m.left) m.m.until = Date.now() + m.m.left;
+      return emit('message', {channel:m.ch, message:m.m});
+    }
+    if(m.t === 'pres'){
+      if(m.a === 'leave') roster.delete(m.u.id); else roster.set(m.u.id, m.u);
+      return emit('presence', {channel:USERS, action:m.a, uuid:m.u.id});
+    }
+    if(m.t === 'rank'){ s.rank = m.rank; if(s.onrank) s.onrank(); return; }
+    if(m.t === 'limits'){ s.limits = ends(m.limits); if(s.onlimits) s.onlimits(m.lifted); return; }
+    if(m.t === 'block') block(m);
+  }
+
+  /* ── KEPT OUT ──
+     The page is emptied rather than covered, so there is nothing behind the
+     notice to get at. Being let back in means loading it afresh. */
+  function howLong(ms){
+    const n = Math.max(1, Math.ceil(ms / 1000));
+    const parts = n < 90 ? [n, 'second'] : (n < 5400 ? [Math.ceil(n / 60), 'minute'] : (n < 129600 ? [Math.ceil(n / 3600), 'hour'] : [Math.ceil(n / 86400), 'day']));
+    return parts[0] + ' ' + parts[1] + (parts[0] === 1 ? '' : 's');
+  }
+  function block(b){
+    const until = Date.now() + b.left;
+    s.blocked = b;
+    ready = false;
+    const old = ws; ws = null;
+    if(old) try{ old.close(); }catch(e){}
+    if(b.kind === 'ban'){
+      // Remembered here too, for when the server cannot be reached.
+      try{ write(LIMITS_KEY, JSON.stringify(Object.assign(JSON.parse(read(LIMITS_KEY) || '{}'), {siteBanUntil:until}))); }catch(e){}
+    }
+    const show = function(){ paintBlock(b, until); };
+    if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
+  }
+  function paintBlock(b, until){
+    const box = document.getElementById('moderationBlocker');
+    if(!box) return;
+    const title = document.getElementById('moderationBlockerTitle'), text = document.getElementById('moderationBlockerText');
+    const button = document.getElementById('moderationBlockerButton');
+    if(document.body.firstElementChild !== box || document.body.childElementCount > 1) document.body.replaceChildren(box);
+    box.classList.add('visible');
+    box.dataset.reason = 'server';
+    clearInterval(paintBlock.clock);
+    const tick = function(){
+      const left = until - Date.now();
+      if(b.kind === 'kick'){
+        title.textContent = 'YOU WERE KICKED';
+        text.textContent = left > 0 ? 'This is a kick, not a ban. You can come back in ' + howLong(left) + '.' : 'You can come back now.';
+        button.hidden = left > 0;
+      }else if(b.kind === 'ban'){
+        title.textContent = 'YOU ARE BANNED';
+        text.textContent = b.forever ? 'You are banned from IDK.GG until an owner lifts it.' : 'You are banned from IDK.GG for another ' + howLong(left) + '.';
+        button.hidden = true;
+      }else{
+        title.textContent = 'NO NEW PLAYERS RIGHT NOW';
+        text.textContent = 'Someone on your network is banned, so new players on it are being kept out for another ' + howLong(left) + '. An owner can open it sooner.';
+        button.hidden = true;
+      }
+    };
+    tick();
+    paintBlock.clock = setInterval(tick, 1000);
+    button.onclick = startAgain;
+    if(b.kind === 'network') staffDoor(box.firstElementChild, b.badCode);
+    if(b.kind !== 'kick'){
+      // Look again now and then, so an unban or the end of a ban lets them straight in.
+      clearTimeout(paintBlock.check);
+      paintBlock.check = setTimeout(function(){ again = true; connect(); }, Math.min(60000, Math.max(3000, until - Date.now() + 500)));
+    }
+  }
+  /* An owner on a new browser would otherwise be shut out by their own ban. */
+  function staffDoor(card, wrong){
+    let form = document.getElementById('blockerStaff');
+    if(!form){
+      form = document.createElement('form');
+      form.id = 'blockerStaff';
+      form.innerHTML = '<input type="password" autocomplete="off" placeholder="Owner or dev code" aria-label="Owner or dev code"><button type="submit">LET ME IN</button><p role="alert"></p>';
+      form.onsubmit = function(e){ e.preventDefault(); code = form.firstElementChild.value.trim(); if(code){ again = true; connect(); } };
+      card.appendChild(form);
+    }
+    code = '';
+    form.lastElementChild.textContent = wrong ? 'That code is not valid.' : '';
+  }
+  function startAgain(){
+    // The page asks "leave site?" on every exit. Not here.
+    window.addEventListener('beforeunload', function(e){ e.stopImmediatePropagation(); }, true);
+    location.reload();
+  }
+
+  /* The few PubNub calls the rest of the page makes, answered by the server. */
+  s.client = {
+    addListener: function(l){
+      listeners.push(l);
+      if(ready && l.status) setTimeout(function(){ l.status({category:'PNConnectedCategory'}); }, 0);
+    },
+    subscribe: function(o){ o.channels.forEach(function(ch){ if(!channels.has(ch)){ channels.add(ch); if(ready && (ch !== USERS || named)) join(ch); } }); },
+    unsubscribe: function(o){ o.channels.forEach(function(ch){ if(channels.delete(ch) && ready) ask('unsub', {ch:ch}).catch(function(){}); }); },
+    publish: function(o){
+      return ask('pub', {ch:o.channel, m:o.message}).catch(function(e){
+        if(s.onrefused) s.onrefused(o.channel, o.message, e);
+        throw e;
+      });
+    },
+    setState: function(o){
+      const next = {name:o.state.username || '', pfp:o.state.pfp || ''};
+      const same = identity && identity.name === next.name && identity.pfp === next.pfp;
+      identity = next;
+      return ready && !same ? sendIdentity() : Promise.resolve({});
+    },
+    hereNow: function(){
+      const here = Array.from(roster.values()).map(function(u){ return {uuid:u.id, state:{username:u.name, rank:u.rank, pfp:u.pfp}}; });
+      return Promise.resolve({channels:{[USERS]:{occupants:here}}});
+    },
+    fetchMessages: function(o){
+      const ch = o.channels[0];
+      return ask('hist', {ch:ch, n:o.count}).then(function(r){ return {channels:{[ch]:r.list.map(function(m){ return {channel:ch, message:m}; })}}; });
+    },
+    reconnect: function(){ if(!s.blocked) connect(); }
+  };
+
+  setInterval(function(){
+    if(!ws || ws.readyState !== 1) return;
+    if(Date.now() - lastHeard > 100000){ const dead = ws; dropped(); try{ dead.close(); }catch(e){} return; }
+    ws.send('{"t":"ping"}');
+  }, 25000);
+  connect();
+  return s;
+})(IDK_SERVER);
+</script>
 <script>
 /* Storage on ChromeOS can be disabled for locally-opened files, Guest mode,
    or managed school profiles.  Never let that stop the whole app. */
@@ -5550,6 +5822,7 @@ function clearDisguiseImg(){
   const PFP_KEY = 'idkgg_pfp_v1';
   const NAME_KEY = 'idkgg_username_v1';
   const IDENTITY_KEY = 'idkgg_identity_v1';
+  const server = window.__idkServer;           // null while the site still runs on PubNub
   const countEl = document.getElementById('liveNum');
   // Player count starts at 0 — never inherit a stale or inflated number.
   if(countEl) countEl.textContent = '0';
@@ -6002,8 +6275,12 @@ function clearDisguiseImg(){
   }
 
   function durationLabel(until){
+    // Always read as "for ...".
     const minutes = Math.max(1, Math.ceil((until - Date.now()) / 60000));
-    return `${minutes} minute${minutes === 1 ? '' : 's'}`;
+    if(minutes > 5256000) return 'as long as an owner decides';
+    const n = minutes < 90 ? minutes : (minutes < 2160 ? Math.ceil(minutes / 60) : Math.ceil(minutes / 1440));
+    const unit = minutes < 90 ? 'minute' : (minutes < 2160 ? 'hour' : 'day');
+    return `${n} ${unit}${n === 1 ? '' : 's'}`;
   }
 
   function rememberRestriction(key, until){
@@ -6247,7 +6524,7 @@ function clearDisguiseImg(){
       // authoritative: presence state lags a manual GIVE RANK by a beat, and a
       // fresh roster fetch must not blank the badge in that window.
       const uid = occupant.uuid || occupant.userId;
-      const assigned = uid ? rankAssignments[uid] : '';
+      const assigned = (uid && !server) ? rankAssignments[uid] : '';
       const rank = (rawRank && isValidRankId(rawRank)) ? rawRank
                  : ((assigned && isValidRankId(assigned)) ? assigned : '');
       const pfp = occupant.state && typeof occupant.state.pfp === 'string' ? occupant.state.pfp : '';
@@ -6671,7 +6948,7 @@ function clearDisguiseImg(){
             : `<div class="roster-user">${avatarHtml(user.pfp, user.name, 26)}<span>${label}</span></div>`;
         }).join('')
       : '<p>No presence data has arrived yet. Try again in a moment.</p>';
-    showPopup('ONLINE NOW', `<p style="margin-bottom:.75rem">${onlineUsers.length || 0} people currently browsing</p><div class="roster-list">${rows}</div><button class="settings-btn" style="margin-top:.8rem;margin-bottom:0;text-align:center" onclick="openLiveChat()">◉ OPEN REAL-TIME CHAT</button>`);
+    showPopup('ONLINE NOW', `<p style="margin-bottom:.75rem">${onlineUsers.length || 0} people currently browsing</p><div class="roster-list">${rows}</div>${canSeeBans() ? '<button class="settings-btn" style="margin-top:.8rem;margin-bottom:0;text-align:center" onclick="openBansList()">\u26d4 BANS &amp; MUTES</button>' : ''}<button class="settings-btn" style="margin-top:.8rem;margin-bottom:0;text-align:center" onclick="openLiveChat()">◉ OPEN REAL-TIME CHAT</button>`);
     document.querySelectorAll('[data-moderation-index]').forEach(function(button){
       button.addEventListener('click', function(){ window.openModerationMenu(Number(button.dataset.moderationIndex)); });
     });
@@ -6696,9 +6973,11 @@ function clearDisguiseImg(){
   };
 
   window.openModerationMenu = function(index){
+    if(onlineUsers[index]) openModerationMenuFor(onlineUsers[index]);
+  };
+  /* Also reached from BANS & MUTES, for somebody who has already left. */
+  function openModerationMenuFor(target){
     if(!hasModPowers()) return;
-    const target = onlineUsers[index];
-    if(!target) return;
     // The OWNER rank is immune to every moderation action from anyone else;
     // only the owner themselves may act on themselves. DEV is not immune.
     if(isOwnerImmune(target)){
@@ -6710,13 +6989,20 @@ function clearDisguiseImg(){
     const owner = hasOwnerPowers();
     // Mods see ONLY the two controls they are allowed to use; every owner-only
     // control is left out of the markup entirely rather than merely disabled.
-    const durationBlock = owner
-      ? `<label for="moderationDuration">TIMED ACTION LENGTH</label>`
-        +`<div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.4rem">`
-          +`<input id="moderationDuration" type="number" min="1" max="10080" value="10" style="width:86px;padding:.5rem .6rem;border:1px solid rgba(255,200,40,.24);border-radius:7px;background:rgba(255,200,40,.04);color:#fff;font:600 .85rem 'Rajdhani',sans-serif;outline:none">`
-          +`<span style="font-size:.75rem;color:rgba(255,255,255,.45)">minutes</span>`
-        +`</div>`
-      : `<p class="moderation-note">${escapeHtml(rankLabel(myRank) || 'Mod')} powers: ${escapeHtml(rankCommandLabels().join(', ') || 'none')}. Mutes are capped at 3 minutes and kicks have a 10-minute cooldown.</p>`;
+    const timed = owner || ['mute','chat-ban','ban'].some(myRankHasCommand);
+    const durationBlock = (timed
+      ? `<label for="moderationDuration">HOW LONG</label>`
+        +`<div class="mod-duration">`
+          +`<input id="moderationDuration" type="number" min="1" max="10080" value="10">`
+          +`<select id="moderationUnit" aria-label="Minutes, hours or days">`
+            +`<option value="1">minutes</option><option value="60">hours</option><option value="1440">days</option>`
+            +`${server && owner ? '<option value="0">until I lift it</option>' : ''}`
+          +`</select>`
+        +`</div>` : '')
+      + (server && myRankHasCommand('ban')
+        ? `<label class="mod-lock"><input type="checkbox" id="moderationLock" checked> When banning, also keep new players on their network out</label>`
+          +`<p class="moderation-note">This stops them coming back by clearing their browser. It also turns away anyone else who is new on that network, such as at the same school. Players who have been here before are not affected.</p>` : '')
+      + (owner ? '' : `<p class="moderation-note">${escapeHtml(rankLabel(myRank) || 'Mod')} powers: ${escapeHtml(rankCommandLabels().join(', ') || 'none')}. Chat mutes are capped at 3 minutes and chat kicks have a 10-minute cooldown.</p>`);
     const actionButtons = [];
     if(myRankHasCommand('kick'))      actionButtons.push(`<button type="button" onclick="issueModeration('kick')">KICK SITE</button>`);
     if(myRankHasCommand('mute'))      actionButtons.push(`<button type="button" onclick="issueModeration('mute')">MUTE CHAT</button>`);
@@ -6729,10 +7015,12 @@ function clearDisguiseImg(){
     showPopup(owner ? 'OWNER MODERATION' : ((rankLabel(myRank) || 'MOD') + ' MODERATION'),
       `<div class="moderation-target">${avatarHtml(target.pfp, target.name, 26)}<span>${escapeHtml(target.name)}${rankBadgeHtml(target.rank)}</span></div>`
       +durationBlock
-      +`<p class="moderation-note">Kick only ends the current visit. Timed actions are enforced until their countdown ends.</p>`
+      +`<p class="moderation-note">${server ? 'A kick keeps them out for one minute.' : 'Kick only ends the current visit.'} Everything else lasts for the time above.</p>`
       +`<div class="moderation-actions">${actions}</div>`
     );
-  };
+    const unit = document.getElementById('moderationUnit'), amount = document.getElementById('moderationDuration');
+    if(unit) unit.addEventListener('change', function(){ amount.hidden = unit.value === '0'; });
+  }
 
   window.issueModeration = function(action){
     if(!hasModPowers() || !selectedTarget || !client) return;
@@ -6750,7 +7038,12 @@ function clearDisguiseImg(){
     }
     const timed = ['mute', 'chat-mute', 'ban', 'chat-ban', 'image'].includes(action);
     const durationInput = document.getElementById('moderationDuration');
-    let minutes = Math.max(1, Math.min(10080, Number.parseInt(durationInput && durationInput.value, 10) || 10));
+    const unit = document.getElementById('moderationUnit');
+    const forever = !!unit && unit.value === '0';
+    // The server has no weekly limit of its own for an owner; PubNub mode keeps the old one.
+    const longest = server ? 525600 : 10080;
+    let minutes = Math.max(1, Math.min(longest, (Number.parseInt(durationInput && durationInput.value, 10) || 10) * (Number(unit && unit.value) || 1)));
+    const lock = document.getElementById('moderationLock');
     let clamped = false;
     if(!owner && action === 'chat-mute' && minutes > 3){ minutes = 3; clamped = true; }
     // A mod may only kick once every 10 minutes; the cooldown is persisted so a
@@ -6769,14 +7062,57 @@ function clearDisguiseImg(){
       issuedAt: Date.now(),
       until: timed ? Date.now() + minutes * 60000 : 0
     };
+    if(server && timed){ command.forever = forever; command.lock = !lock || lock.checked; }
     client.publish({channel:MODERATION_CHANNEL, message:command}).then(function(){
       if(!owner && action === 'chat-kick') markModKick();
       logModerationAction(action, selectedTarget);
       const note = clamped ? ' Mod mutes are capped at 3 minutes, so it was clamped.' : '';
       showPopup('ACTION SENT', `<p style="text-align:center;padding:.8rem .3rem">${escapeHtml(action.replace('-', ' ').toUpperCase())} sent to <strong>${escapeHtml(selectedTarget.name)}</strong>.${note}</p>`);
-    }).catch(function(){
-      showPopup('ACTION NOT SENT', '<p style="text-align:center;padding:.8rem .3rem;color:#ffadad">The live moderation service is unavailable.</p>');
+    }).catch(function(e){
+      showPopup('ACTION NOT SENT', `<p style="text-align:center;padding:.8rem .3rem;color:#ffadad">${escapeHtml(e && e.said ? e.message : 'The live moderation service is unavailable.')}</p>`);
     });
+  };
+
+  /* ── BANS & MUTES ──
+     Everyone who is barred from something, with a way to lift it, and the last
+     people here, so somebody can still be banned after they have left. */
+  function canSeeBans(){ return !!server && ['ban','chat-ban','mute','unmute'].some(myRankHasCommand); }
+  window.openBansList = function(note){
+    if(!canSeeBans()) return;
+    const ask = function(what){ return server.ask(what).then(function(r){ return r.list; }); };
+    Promise.all([ask('bans'), myRankHasCommand('ban') ? ask('recent') : []]).then(function(got){
+      const kinds = {ban:'BANNED', 'chat-ban':'CHAT BAN', mute:'MUTED', image:'NO PICTURES'};
+      const bans = got[0].map(function(b){
+        const network = b.kind !== 'ban' ? '' : (b.lock
+          ? `New players on their network are kept out too${b.turned ? ` (${b.turned} turned away)` : ''}.`
+          : 'New players on their network are welcome.');
+        return `<div class="ban-row"><span class="ban-kind">${kinds[b.kind] || escapeHtml(b.kind)}</span><b>${escapeHtml(b.name)}</b>`
+          + `<span class="ban-acts">${b.kind === 'ban' ? `<button type="button" data-ban-lock="${b.id}" data-on="${b.lock ? '' : '1'}">${b.lock ? 'LET NEW PLAYERS IN' : 'KEEP NEW PLAYERS OUT'}</button>` : ''}`
+          + `<button type="button" class="ok" data-ban-lift="${b.id}">${b.kind === 'ban' ? 'UNBAN' : 'LIFT'}</button></span>`
+          + `<small>${b.forever ? 'Until somebody lifts it' : durationLabel(Date.now() + b.left) + ' left'} \u00b7 by ${escapeHtml(b.by || 'an owner')}. ${network}</small></div>`;
+      }).join('');
+      const recent = got[1].map(function(u, i){
+        return `<div class="ban-row plain"><b>${escapeHtml(u.name)}</b>${rankBadgeHtml(u.rank)}<small class="inline">${u.online ? 'online now' : actionLogTime(Date.now() - u.ago)}</small>`
+          + `<span class="ban-acts"><button type="button" data-recent="${i}">MANAGE</button></span></div>`;
+      }).join('');
+      showPopup('BANS & MUTES',
+        (note ? `<p class="ban-note">${escapeHtml(note)}</p>` : '')
+        + (bans || '<p class="moderation-note">Nobody is banned or muted.</p>')
+        + (recent ? `<label>SEEN RECENTLY</label><div class="roster-list">${recent}</div>` : ''));
+      const act = function(attr, run){
+        document.querySelectorAll('[' + attr + ']').forEach(function(btn){
+          btn.addEventListener('click', function(){
+            btn.disabled = true;
+            run(btn).then(window.openBansList, function(e){ window.openBansList(e.message); });
+          });
+        });
+      };
+      act('data-ban-lift', function(btn){ return server.ask('lift', {id:Number(btn.dataset.banLift)}).then(function(r){ return `${r.name || 'That player'} is free again.`; }); });
+      act('data-ban-lock', function(btn){ return server.ask('lock', {id:Number(btn.dataset.banLock), on:!!btn.dataset.on}).then(function(){}); });
+      document.querySelectorAll('[data-recent]').forEach(function(btn){
+        btn.addEventListener('click', function(){ openModerationMenuFor(got[1][Number(btn.dataset.recent)]); });
+      });
+    }).catch(function(e){ showPopup('BANS & MUTES', `<p style="text-align:center;padding:.8rem .3rem;color:#ffadad">${escapeHtml(e.message)}</p>`); });
   };
 
   const chatToastContainer = document.getElementById('chatToastContainer');
@@ -7685,7 +8021,7 @@ function clearDisguiseImg(){
          use. The menu must never offer a command the gate will refuse. */
       OWNER_COMMANDS.forEach(function(c){
         const cmd = String(c.usage).replace(/^\//, '').split(' ')[0];
-        if(MONEY_COMMANDS.indexOf(cmd) !== -1) return;
+        if(MONEY_COMMANDS.indexOf(cmd) !== -1 || /^set(owner|dev)code$/.test(cmd)) return;
         out.push({cmd:cmd, usage:c.usage, desc:c.desc});
       });
     } else if(hasModPowers()){
@@ -8283,7 +8619,7 @@ function clearDisguiseImg(){
     state: function(){
       const mute = activeUntil('chatMuteUntil');
       return {
-        ready: !!client,
+        ready: !!client && (!server || server.up()),
         myId: myId || '',
         name: myName || '',
         rank: myRank || '',
@@ -8418,6 +8754,8 @@ function clearDisguiseImg(){
     {usage:'/announcement <message>', desc:'Broadcast a banner to everyone online'},
     {usage:'/clear',                  desc:'Clear the chat feed for everyone'},
     {usage:'/kick <user>',            desc:'Remove a user from the site'},
+    {usage:'/ban <user> [minutes]',   desc:'Ban a user from the site'},
+    {usage:'/chat-ban <user> [minutes]', desc:'Ban a user from chat only'},
     {usage:'/mute <user>',            desc:'Stop a user sending chat messages (10 min)'},
     {usage:'/unmute <user>',          desc:'Let a muted user chat again'},
     {usage:'/chat-kick <user>',       desc:'Kick a user out of chat only'},
@@ -8436,6 +8774,12 @@ function clearDisguiseImg(){
     {usage:'/dropowner confirm',      desc:'Remove your own OWNER rank'},
     {usage:'/help',                   desc:'List these commands'}
   ];
+
+  if(server) OWNER_COMMANDS.splice(OWNER_COMMANDS.length - 1, 0,
+    {usage:'/unban <user>',           desc:'Let a banned user back in'},
+    {usage:'/bans',                   desc:'Show who is banned or muted'},
+    {usage:'/setownercode <newcode>', desc:'Change the owner code'},
+    {usage:'/setdevcode <newcode>',   desc:'Change the dev code'});
 
   /* What a mod may use. Deliberately tiny: chat kick and chat mute, nothing
      else. Kept as data so the help list and the gate can never disagree. */
@@ -8483,7 +8827,7 @@ function clearDisguiseImg(){
     const source = owner ? OWNER_COMMANDS
       : (dev ? OWNER_COMMANDS.filter(function(c){
           const cmd = String(c.usage).replace(/^\//, '').split(' ')[0];
-          return MONEY_COMMANDS.indexOf(cmd) === -1;
+          return MONEY_COMMANDS.indexOf(cmd) === -1 && !/^set(owner|dev)code$/.test(cmd);
         })
       : MOD_COMMANDS.filter(function(c){
           const cmd = String(c.usage).replace(/^\//, '').split(' ')[0];
@@ -8518,8 +8862,8 @@ function clearDisguiseImg(){
         || null;
   }
 
-  function sendModerationCommand(action, target, until){
-    if(!client || !target) return;
+  function sendModerationCommand(action, target, until, extra){
+    if(!client || !target) return Promise.reject(new Error('The live service is unavailable, so nothing was sent.'));
     const command = {
       id: `mod-${myId}-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,
       action: action,
@@ -8527,9 +8871,9 @@ function clearDisguiseImg(){
       issuedAt: Date.now(),
       until: until || 0
     };
-    client.publish({channel:MODERATION_CHANNEL, message:command}).then(function(){
+    return client.publish({channel:MODERATION_CHANNEL, message:Object.assign(command, extra)}).then(function(){
       logModerationAction(action, target);
-    }).catch(function(){});
+    });
   }
 
   function showAnnouncement(text, from){
@@ -8834,7 +9178,7 @@ function clearDisguiseImg(){
     }
 
     // Unknown command → not ours. The typed path falls through to chat.
-    if(['announcement','announce','clear','kick','mute','unmute','dropowner','drop-owner','resign','unowner','chat-kick','chat-mute','image','setmodcode','delmsg','delete'].concat(MONEY_COMMANDS).concat(CHAT_FX_ALL).indexOf(name) === -1){
+    if(['announcement','announce','clear','kick','mute','unmute','dropowner','drop-owner','resign','unowner','chat-kick','chat-mute','chat-ban','ban','unban','bans','setownercode','setdevcode','image','setmodcode','delmsg','delete'].concat(MONEY_COMMANDS).concat(CHAT_FX_ALL).indexOf(name) === -1){
       return {ok:false, message:'', tone:'error', unknown:true};
     }
 
@@ -8852,14 +9196,37 @@ function clearDisguiseImg(){
       return executeMoneyCommand(name, arg, opts);
     }
 
-    if(!myRankHasCommand(name)){
+    /* Say it worked only once it has: the server may refuse. */
+    const sent = function(sending, text){
+      sending.then(function(){ report(text, 'ok'); }, function(e){ report(e && e.said ? e.message : 'The live service is unavailable, so nothing was sent.', 'error'); });
+      return {ok:true, message:text, tone:'ok'};
+    };
+
+    const newCode = {setownercode:'owner', setdevcode:'dev'}[name];
+    if(!myRankHasCommand(name === 'unban' || name === 'bans' ? 'ban' : name) || (newCode && !isOwnerRank())){
       return fail("You don't have permission to use that command.");
+    }
+    if(name === 'unban' || name === 'bans' || newCode){
+      if(!server) return fail('That needs the IDK.GG server, which is not set up yet.');
+      if(name === 'bans'){ window.openBansList(); return {ok:true, message:'', tone:'ok'}; }
+      if(newCode){
+        if(!arg) return fail(`Usage: /${name} <newcode>`);
+        return sent(server.ask('setcode', {which:newCode, code:arg}), `The ${newCode} code is changed. The old one no longer works.`);
+      }
+      if(!arg) return fail('Usage: /unban <user>');
+      const who = arg.toLowerCase();
+      return sent(server.ask('bans').then(function(r){
+        const hit = r.list.filter(function(b){ return b.kind === 'ban' && b.name.toLowerCase() === who; })[0];
+        if(!hit) throw Object.assign(new Error(`Nobody called "${arg}" is banned.`), {said:true});
+        return server.ask('lift', {id:hit.id});
+      }), `Unbanned ${arg}.`);
     }
 
     if(name === 'setmodcode'){
       const code = String(arg || '').trim();
       if(!code) return fail('Usage: /setmodcode <newcode>');
       if(code.length > 40) return fail('That mod code is too long — 40 characters maximum.');
+      if(server) return sent(server.ask('setcode', {which:'mod', code:code}).then(function(){ setModCode(code); }), `Mod access code changed to "${code}".`);
       setModCode(code);
       // Share it on the existing moderation channel so every client validates
       // against the same code, not just this browser.
@@ -8927,8 +9294,35 @@ function clearDisguiseImg(){
       if(imgTarget.id === myId && !isOwnerRank()) return fail('You cannot target yourself.');
       if(isOwnerImmune(imgTarget)) return fail("You can't use that on an owner.");
       if(!client) return fail('The live service is unavailable, so nothing was sent.');
-      sendModerationCommand('image', imgTarget, Date.now() + minutes * 60000);
-      return done(`Revoked ${imgTarget.name}'s image permissions for ${minutes} minute${minutes === 1 ? '' : 's'}.`);
+      return sent(sendModerationCommand('image', imgTarget, Date.now() + minutes * 60000), `Revoked ${imgTarget.name}'s image permissions for ${minutes} minute${minutes === 1 ? '' : 's'}.`);
+    }
+
+    /* /ban <user> [minutes] and /chat-ban <user> [minutes]. Without a time a ban
+       lasts until it is lifted, or a week while there is no server to lift it.
+       The name has to be the whole name: a ban is no place for a near miss. */
+    if(name === 'ban' || name === 'chat-ban'){
+      const parts = String(arg || '').trim().split(/\s+/).filter(Boolean);
+      const last = parts[parts.length - 1] || '';
+      const called = function(n){ return onlineUsers.find(function(u){ return u.name.toLowerCase() === n.toLowerCase(); }); };
+      // "/ban Player 2" is about Player 2, not two minutes for Player.
+      const timed = !opts.target && parts.length > 1 && /^\d+$/.test(last) && !called(parts.join(' '));
+      const who = timed ? parts.slice(0, -1).join(' ') : parts.join(' ');
+      if(!who) return fail(`Usage: /${name} <user> [minutes]`);
+      const minutes = timed ? Math.max(1, Number(last)) : 10080;
+      const forever = !!server && !timed;
+      const how = forever ? 'until somebody lifts it' : `for ${durationLabel(Date.now() + minutes * 60000)}`;
+      const online = opts.target || called(who);
+      const go = function(t){
+        if(t.id === myId) throw Object.assign(new Error('You cannot ban yourself.'), {said:true});
+        if(isOwnerImmune(t)) throw Object.assign(new Error("You can't use that on an owner."), {said:true});
+        return sendModerationCommand(name, t, Date.now() + minutes * 60000, server ? {forever:forever} : null);
+      };
+      if(!online && !server) return fail(`No one online is called "${who}".`);
+      return sent((online ? Promise.resolve(online) : server.ask('recent').then(function(r){
+        const hit = r.list.filter(function(u){ return u.name.toLowerCase() === who.toLowerCase(); })[0];
+        if(!hit) throw Object.assign(new Error(`Nobody called "${who}" has been here recently.`), {said:true});
+        return hit;
+      })).then(go), `${name === 'ban' ? 'Banned' : 'Banned from chat:'} ${online ? online.name : who}, ${how}.`);
     }
 
     // kick / mute / unmute / chat-kick / chat-mute all need a target from the live roster
@@ -8941,16 +9335,13 @@ function clearDisguiseImg(){
     if(!client) return fail('The live service is unavailable, so nothing was sent.');
 
     if(name === 'kick'){
-      sendModerationCommand('kick', target, 0);
-      return done(`Kicked ${target.name} from the site.`);
+      return sent(sendModerationCommand('kick', target, 0), `Kicked ${target.name} from the site.`);
     }
     if(name === 'mute'){
-      sendModerationCommand('mute', target, Date.now() + 10 * 60000);
-      return done(`Muted ${target.name} for 10 minutes.`);
+      return sent(sendModerationCommand('mute', target, Date.now() + 10 * 60000), `Muted ${target.name} for 10 minutes.`);
     }
     if(name === 'unmute'){
-      sendModerationCommand('unmute', target, 0);
-      return done(`Unmuted ${target.name}.`);
+      return sent(sendModerationCommand('unmute', target, 0), `Unmuted ${target.name}.`);
     }
     if(name === 'chat-kick'){
       // A mod may only kick once every 10 minutes; the cooldown is persisted so
@@ -8959,16 +9350,13 @@ function clearDisguiseImg(){
         const left = modKickRemaining();
         if(left > 0) return fail(`You can kick again in ${cooldownLabel(left)}.`);
       }
-      sendModerationCommand('chat-kick', target, 0);
-      if(!hasOwnerPowers()) markModKick();
-      return done(`Kicked ${target.name} from chat.`);
+      return sent(sendModerationCommand('chat-kick', target, 0).then(function(){ if(!hasOwnerPowers()) markModKick(); }), `Kicked ${target.name} from chat.`);
     }
     if(name === 'chat-mute'){
       // Mods are hard-capped at 3 minutes; owners keep a longer mute.
       const mod = !hasOwnerPowers();
       const ms = mod ? MOD_MUTE_MAX_MS : 10 * 60000;
-      sendModerationCommand('chat-mute', target, Date.now() + ms);
-      return done(`Muted ${target.name} in chat for ${ms / 60000} minutes.${mod ? ' Mod mutes are capped at 3 minutes.' : ''}`);
+      return sent(sendModerationCommand('chat-mute', target, Date.now() + ms), `Muted ${target.name} in chat for ${ms / 60000} minutes.${mod ? ' Mod mutes are capped at 3 minutes.' : ''}`);
     }
     return {ok:false, message:'', tone:'error', unknown:true};
   }
@@ -8999,6 +9387,7 @@ function clearDisguiseImg(){
   const ACTION_LOG_MAX = 100;
   const ACTION_LOG_LABELS = {
     'kick':'KICK', 'mute':'MUTE', 'unmute':'UNMUTE', 'ban':'BAN',
+    'unban':'UNBAN', 'unchat-ban':'CHAT UNBAN', 'unimage':'IMAGE OK',
     'chat-ban':'CHAT BAN', 'chat-kick':'CHAT KICK', 'chat-mute':'CHAT MUTE', 'image':'IMAGE PERM', 'dropowner':'DROP OWNER',
     'chat-delete':'DELETED MSG',
     'money-give':'MONEY GIVE', 'money-take':'MONEY TAKE', 'money-set':'MONEY SET',
@@ -9009,6 +9398,7 @@ function clearDisguiseImg(){
   const ACTION_LOG_TONES = {
     'kick':'severe', 'ban':'severe', 'chat-ban':'severe', 'chat-kick':'severe',
     'mute':'warn', 'chat-mute':'warn', 'image':'warn', 'dropowner':'warn', 'unmute':'ok',
+    'unban':'ok', 'unchat-ban':'ok', 'unimage':'ok',
     'chat-delete':'severe',
     'money-give':'ok', 'money-take':'warn', 'money-set':'warn',
     'rank-give':'ok', 'rank-clear':'warn', 'rank-create':'ok', 'rank-delete':'severe'
@@ -9071,6 +9461,13 @@ function clearDisguiseImg(){
   /* Record + broadcast in one step, so no call site can forget the network
      half and leave the other owners' logs out of sync. */
   function logModerationAction(action, target, actorName){
+    if(server){
+      // The server logs what it carries out. Only these two happen in the page.
+      if(action === 'rank-create' || action === 'rank-delete'){
+        client.publish({channel:MODERATION_CHANNEL, message:{action:'log', entry:{action:action, targetId:target.id, targetName:target.name}}}).catch(function(){});
+      }
+      return;
+    }
     const entry = {
       id: `log-${myId}-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,
       action: action,
@@ -9374,10 +9771,15 @@ function clearDisguiseImg(){
     const valid = previous === '' || targets.some(function(u){ return u.id === previous; });
     select.value = valid ? previous : '';
     const disabled = !targets.length;
-    ['ownerKickBtn','ownerMuteBtn','ownerUnmuteBtn','modChatKickBtn','modChatMuteBtn','modDelMsgBtn'].forEach(function(id){
+    ['ownerBanBtn','ownerKickBtn','ownerMuteBtn','ownerUnmuteBtn','modChatKickBtn','modChatMuteBtn','modDelMsgBtn'].forEach(function(id){
       const b = document.getElementById(id);
       if(b) b.disabled = disabled;
     });
+  }
+
+  function manageSelected(select){
+    if(select && select.value) window.openModerationMenuForId(select.value);
+    else ownerPanelStatus(ownerPanelTargets().length ? 'Pick a user from the list first.' : 'No one else is online to target.', 'error');
   }
 
   /* Panel → shared core. Resolves the target by id (exact, no ambiguity). */
@@ -9461,10 +9863,11 @@ function clearDisguiseImg(){
       runOwnerPanelCommand(name, target.name, target);
     }
     [['modChatKickBtn','chat-kick'],['modChatMuteBtn','chat-mute'],['modKickBtn','kick'],
-     ['modMuteBtn','mute'],['modUnmuteBtn','unmute'],['modChatBanBtn','chat-ban'],['modBanBtn','ban']]
+     ['modMuteBtn','mute'],['modUnmuteBtn','unmute'],['modChatBanBtn',''],['modBanBtn','']]
       .forEach(function(pair){
         const btn = document.getElementById(pair[0]);
-        if(btn) btn.addEventListener('click', function(){ targetAction(pair[1]); });
+        // A ban needs a length, so those two open the MANAGE menu.
+        if(btn) btn.addEventListener('click', function(){ if(pair[1]) targetAction(pair[1]); else manageSelected(select); });
       });
     const modDelBtn = document.getElementById('ownerDeleteMsgBtn');
     if(modDelBtn) modDelBtn.addEventListener('click', function(){ openDeleteMessageDialog(); });
@@ -9566,9 +9969,11 @@ function clearDisguiseImg(){
         +`</div>`
         +`<div class="owner-panel-row">`
           +`<button class="owner-btn owner-btn-warn" type="button" id="ownerClearBtn">CLEAR CHAT</button>`
+          +`${server ? '<button class="owner-btn owner-btn-danger" type="button" onclick="openBansList()">BANS &amp; MUTES</button>' : ''}`
         +`</div>`
         +`<div class="owner-panel-row">`
           +`<select id="ownerTargetSelect" aria-label="Choose a user"></select>`
+          +`<button class="owner-btn owner-btn-danger" type="button" id="ownerBanBtn">BAN\u2026</button>`
           +`<button class="owner-btn owner-btn-danger" type="button" id="ownerKickBtn">KICK</button>`
           +`<button class="owner-btn owner-btn-warn" type="button" id="ownerMuteBtn">MUTE</button>`
           +`<button class="owner-btn owner-btn-ok" type="button" id="ownerUnmuteBtn">UNMUTE</button>`
@@ -9704,6 +10109,8 @@ function clearDisguiseImg(){
       runOwnerPanelCommand(name, target.name, target);
     }
     if(kickBtn) kickBtn.addEventListener('click', function(){ targetAction('kick'); });
+    const banBtn = document.getElementById('ownerBanBtn');
+    if(banBtn) banBtn.addEventListener('click', function(){ manageSelected(select); });
     if(muteBtn) muteBtn.addEventListener('click', function(){ targetAction('mute'); });
     if(unmuteBtn) unmuteBtn.addEventListener('click', function(){ targetAction('unmute'); });
 
@@ -10480,6 +10887,7 @@ function clearDisguiseImg(){
      never picked it up, so the badge, the permissions and the saved rank all
      stayed exactly as they were. */
   function syncMyRankFromAssignments(allowClear){
+    if(server) return false;   // the server says what rank this player holds
     // Never touch the rank before the user has joined: at that point myId is
     // not the device id yet, so a leftover assignment could otherwise land on
     // the wrong session.
@@ -10594,6 +11002,7 @@ function clearDisguiseImg(){
     }
     refreshRosterViews();
     renderChat();
+    if(server) applyServerRank();   // a custom rank only means something once its definition is here
     // Refresh only the panel's LIVE parts here. A full renderRankBuilder() would
     // rebuild the status line too, so the "Gave X to Y." confirmation written a
     // moment earlier was wiped by this client's own echo off the channel. It
@@ -10609,6 +11018,7 @@ function clearDisguiseImg(){
         let latest = null;
         list.forEach(function(entry){
           const m = (entry && entry.message) ? entry.message : entry;
+          if(server && m && m.action === 'log') appendActionLog(m.entry);
           if(m && m.action === 'ranks' && Array.isArray(m.defs)){
             if(!latest || (Number(m.issuedAt) || 0) >= (Number(latest.issuedAt) || 0)) latest = m;
           }
@@ -10820,15 +11230,78 @@ function clearDisguiseImg(){
     client.setState({channels:[CHANNEL], state:state}).then(refreshRoster).catch(refreshRoster);
   }
 
+  /* ── WHAT THE SERVER DECIDES ──
+     It says which rank this player holds and what they are barred from. */
+  function applyServerRank(){
+    if(!myId) return;
+    const next = isValidRankId(server.rank) ? server.rank : '';
+    if(next === myRank) return;
+    myRank = next;
+    if(!myRank) clearRank();
+    saveLocalIdentity();
+    updateIdentityView();
+    renderOwnerPanelForRank();
+    refreshRosterViews();
+    renderChat();
+  }
+  function applyServerLimits(){
+    const l = server.limits, now = {chatMuteUntil:l.mute, chatBanUntil:l['chat-ban'], imagePermUntil:l.image};
+    delete restrictions.siteBanUntil;          // a banned player would not have been let in
+    Object.keys(now).forEach(function(k){ if(now[k]) restrictions[k] = now[k]; else delete restrictions[k]; });
+    saveRestrictions();
+    enforceRestrictions();
+  }
+  if(server){
+    server.onwelcome = function(){
+      if(myId) myId = server.id;
+      const before = getSavedRank();
+      applyServerRank();
+      applyServerLimits();
+      /* Ranks used to be remembered only in the browser. The server has to see
+         the code once before it will honour one. */
+      if(before){
+        setSavedRank('');
+        if(!server.rank) showPopup('ENTER YOUR CODE AGAIN',
+          `<p style="text-align:center;padding:.6rem .3rem 1rem">IDK.GG has a new server that checks ranks itself. Enter your ${escapeHtml(rankLabel(before) || 'rank')} code once more and it will remember you.</p>`
+          + `<button class="settings-btn" type="button" style="text-align:center" onclick="closePopup();openRankSettings()">ENTER MY CODE</button>`);
+      }
+    };
+    server.onrank = applyServerRank;
+    server.onlimits = function(lifted){
+      applyServerLimits();
+      const what = {mute:'send chat messages', 'chat-ban':'use chat', image:'send pictures'}[lifted];
+      if(what) showPopup('GOOD NEWS', `<p style="text-align:center;padding:.9rem .3rem;color:#8ff0b8">You can ${what} again.</p>`);
+    };
+    server.onname = function(message){
+      goOffline();
+      myName = '';
+      error.textContent = message;
+      window.showUsernameGate();
+    };
+    /* A message is shown as soon as it is typed. If the server then refuses it,
+       take it back and say why. */
+    server.onrefused = function(channel, message, e){
+      if(!message || message.action || !(message.text || message.image)) return;
+      if(channel === CHAT_CHANNEL){
+        chatMessages = chatMessages.filter(function(m){ return m.id !== message.id; });
+        setChatSystemLine('Not sent. ' + e.message);
+      }else if(channel.indexOf(DM_CHANNEL_PREFIX) === 0 && dmThreads[message.toId]){
+        dmThreads[message.toId].messages = dmThreads[message.toId].messages.filter(function(m){ return m.id !== message.id; });
+        saveDmThreads();
+        dmSetSystemLine('Not sent. ' + e.message);
+      }
+    };
+  }
+
   function startPresence(){
-    if(!window.PubNub){
+    if(!server && !window.PubNub){
       // The roster can only be shared between devices when PubNub loads.
       publishIdentity();
       return;
     }
     try{
       if(!client){
-        client = new PubNub({
+        client = server ? server.client : new PubNub({
           publishKey: 'demo', subscribeKey: 'demo', userId: myId,
           heartbeatInterval: 10, presenceTimeout: 20
         });
@@ -10911,12 +11384,14 @@ function clearDisguiseImg(){
         // client that connects after the owner changed it still validates
         // against the current code rather than the built-in default.
         seedModCodeFromHistory();
+        // The server also hands an owner or dev the shared action log.
         // Same for the custom rank definitions and assignments: a client that
         // connects after a rank was created or given must still see it.
         seedRanksFromHistory();
         // Apply every chat deletion already on the channel, so a message deleted
         // before this client connected is never shown from retained history.
-        seedDeletedFromHistory();
+        // (The server drops a deleted message from its history itself.)
+        if(!server) seedDeletedFromHistory();
         // Join this user's personal DM inbox channel, so a private message sent
         // while they were away still reaches them (as a body-less nudge that
         // pulls the real thread out of the pair channel's history).
@@ -10951,7 +11426,7 @@ function clearDisguiseImg(){
     // Restore a previously unlocked rank instead of requiring the code every visit.
     // A manual GIVE RANK survives a reload through the shared roster too, so a
     // user who was handed a rank by the owner comes back with it.
-    const saved = getSavedRank();
+    const saved = server ? server.rank : getSavedRank();
     if(saved) myRank = saved;
     else clearRank();
     // The saved rank wins over the shared map; only a later explicit CLEAR
@@ -10960,7 +11435,7 @@ function clearDisguiseImg(){
     myName = name;
     try{ localStorage.setItem(NAME_KEY, myName); }catch(e){}
     saveLocalIdentity();
-    myId = getOrCreateDeviceId();
+    myId = (server && server.id) || getOrCreateDeviceId();
     updateIdentityView();
     gate.classList.remove('visible');
     startPresence();
@@ -10980,14 +11455,50 @@ function clearDisguiseImg(){
     const entered = rankInput.value;
     // The owner flow is unchanged; the mod code is a second, lower rank, and
     // every enabled custom rank's code is matched here too.
+    if(server){
+      rankError.textContent = 'Checking\u2026';
+      server.ask('code', {code:entered}).then(function(r){
+        rankError.textContent = '';
+        rankGranted(r.rank);
+        if(r.old.length) setTimeout(function(){ askForNewCodes(r.old); }, 1700);
+      })
+        .catch(function(e){ rankError.textContent = e.message; rankInput.select(); });
+      return;
+    }
     const granted = rankForCode(entered);
     if(!granted){
       rankError.textContent = 'That code is not valid.';
       rankInput.select();
       return;
     }
+    rankGranted(granted);
+  }
+  /* The original codes can be read or worked out from the page's own source, so
+     anyone could make themselves staff with them. */
+  function askForNewCodes(old){
+    showPopup('CHOOSE NEW CODES',
+      `<p style="margin-bottom:.8rem">Your old codes can be worked out from the page itself, so anyone could give themselves a rank. Choose new ones that only the server knows, and write them down. People who already have a rank keep it.</p>`
+      + `<form id="newCodesForm">` + old.map(function(which){
+        return `<label for="newCode-${which}">NEW ${which.toUpperCase()} CODE</label><input id="newCode-${which}" data-which="${which}" type="text" maxlength="40" autocomplete="off" placeholder="At least ${which === 'mod' ? 5 : 8} characters">`;
+      }).join('') + `<p class="moderation-note" id="newCodesNote" role="status"></p><button class="settings-btn" type="submit" style="text-align:center">SAVE</button></form>`);
+    const codes = document.getElementById('newCodesForm'), note = document.getElementById('newCodesNote');
+    codes.addEventListener('submit', function(ev){
+      ev.preventDefault();
+      const boxes = Array.from(codes.querySelectorAll('input')).filter(function(i){ return !i.disabled && i.value.trim(); });
+      if(!boxes.length){ note.textContent = 'Type at least one new code.'; return; }
+      boxes.reduce(function(before, box){
+        return before.then(function(){ return server.ask('setcode', {which:box.dataset.which, code:box.value}); }).then(function(){
+          if(box.dataset.which === 'mod') setModCode(box.value.trim());
+          box.disabled = true;
+        });
+      }, Promise.resolve()).then(function(){
+        note.textContent = 'Saved. The old ' + (boxes.length === 1 ? 'one no longer works.' : 'ones no longer work.');
+      }, function(e){ note.textContent = e.message; });
+    });
+  }
+  function rankGranted(granted){
     myRank = granted;
-    setSavedRank(granted);
+    if(!server) setSavedRank(granted);
     saveLocalIdentity();
     updateIdentityView();
     rankGate.classList.remove('visible');
@@ -11363,6 +11874,7 @@ function clearDisguiseImg(){
   });
   refreshPfpViews();
 
+  if(server && server.id) server.onwelcome();   // the server answered before this script had run
   enforceRestrictions();
   form.addEventListener('submit', submitName);
   rankForm.addEventListener('submit', submitRank);

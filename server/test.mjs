@@ -1,0 +1,205 @@
+/* Checks the server's rules in Cloudflare's own runtime. README.md says how to run this.
+   Each player is a bare connection, so it can also try what the site never would. */
+import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
+import { WebSocket } from 'ws';
+import { fileURLToPath } from 'node:url';
+import { dirname } from 'node:path';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const mf = new Miniflare(convertV4MiniflareOptions({
+  modules: true, rootPath: here, modulesRoot: here, scriptPath: `${here}/worker.js`, compatibilityDate: '2026-12-01',
+  durableObjects: { HUB: { className: 'Hub', useSQLite: true } }, bindings: { OWNER_CODE: 'owner-test-code' },
+}));
+const { port } = await mf.ready;
+
+const CHAT = 'idkgg-live-chat-v2', MOD = 'idkgg-moderation-v2', USERS = 'idkgg-live-users-v2', ANNOUNCE = 'idkgg-announce-v2';
+const PRIVATE = (a, b) => 'idkgg-dm-v2-' + [a.id, b.id].sort().join('--');
+const SCHOOL = '203.0.113.7', HOME = '198.51.100.20', PHONE = '192.0.2.77';
+const MIN = 60000;
+const pause = ms => new Promise(r => setTimeout(r, ms || 120));
+
+let passed = 0, failed = 0;
+function is(what, got, want) {
+  if (JSON.stringify(got) === JSON.stringify(want)) return passed++;
+  failed++;
+  console.log(`FAILED: ${what}\n  got   ${JSON.stringify(got)}\n  want  ${JSON.stringify(want)}`);
+}
+
+/* Connect from an address. `block` is set when the server refuses. */
+function connect(address, hello = {}) {
+  return new Promise((done, fail) => {
+    const socket = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers: { 'CF-Connecting-IP': address } });
+    const waiting = new Map(), c = { heard: [], block: null, closed: 0 };
+    let n = 0;
+    c.ask = (t, data) => new Promise(answer => {
+      const i = ++n;
+      waiting.set(i, answer);
+      socket.send(JSON.stringify({ i, t, ...data }));
+      setTimeout(() => answer({ ok: false, error: 'no reply' }), 2500);
+    });
+    c.publish = (ch, m) => c.ask('pub', { ch, m });
+    c.act = (action, on, more) => c.publish(MOD, { action, targetId: on.id, issuedAt: 5, until: 5 + 10 * MIN, ...more });
+    c.on = ch => c.heard.filter(h => h.t === 'msg' && h.ch === ch).map(h => h.m);
+    c.raw = text => socket.send(text);
+    c.leave = () => socket.close();
+    socket.on('error', fail);
+    socket.on('close', code => { c.closed = code; });
+    socket.on('message', data => {
+      const m = JSON.parse(data);
+      if (m.i) return waiting.get(m.i)(m);
+      c.heard.push(m);
+      if (m.t === 'block') { c.block = m; done(c); }
+    });
+    socket.on('open', async () => {
+      const r = await c.ask('hello', hello);
+      Object.assign(c, { id: r.id, rank: r.rank, token: r.token || hello.token });
+      done(c);
+    });
+  });
+}
+async function player(address, name, hello) {
+  const c = await connect(address, hello);
+  if (c.block) return c;
+  c.named = await c.ask('me', { name });
+  for (const ch of [CHAT, MOD, ANNOUNCE, USERS]) c[ch] = await c.ask('sub', { ch });
+  return c;
+}
+
+/* Arriving */
+const owner = await player(SCHOOL, 'Boss', { id: 'idkgg-owner1-aaaaaaa' });
+is('an old id is kept', owner.id, 'idkgg-owner1-aaaaaaa');
+is('nobody starts with a rank', owner.rank, '');
+is('a wrong code is refused', (await owner.ask('code', { code: 'nope' })).ok, false);
+is('the owner code works', (await owner.ask('code', { code: 'owner-test-code' })).rank, 'owner');
+const bob = await player(SCHOOL, 'Bob'), amy = await player(SCHOOL, 'Amy'), zed = await player(HOME, 'Zed');
+is('everyone is on the list', zed[USERS].roster.map(u => u.name).sort(), ['Amy', 'Bob', 'Boss', 'Zed']);
+const thief = await connect(HOME, { id: owner.id });
+is("somebody else's id cannot be taken", !!thief.id && thief.id !== owner.id, true);
+thief.leave();
+
+/* What a player with no rank may not do */
+for (const a of ['ban', 'kick', 'mute', 'chat-ban', 'chat-mute', 'chat-kick', 'image', 'unmute']) is(`a player cannot ${a}`, (await bob.act(a, amy)).ok, false);
+is('...or hand out money', (await bob.publish(MOD, { action: 'money', mode: 'give', amount: 5, targetId: amy.id })).ok, false);
+is('...or make themselves owner', (await bob.publish(MOD, { action: 'rank', targetId: bob.id, rank: 'owner' })).ok, false);
+is('...or change ranks', (await bob.publish(MOD, { action: 'ranks', defs: [] })).ok, false);
+is('...or clear the chat', (await bob.publish(MOD, { action: 'clear' })).ok, false);
+is('...or announce', (await bob.publish(ANNOUNCE, { text: 'x' })).ok, false);
+for (const [t, data] of [['bans'], ['recent'], ['lift', { id: 1 }], ['lock', { id: 1 }], ['setcode', { which: 'owner', code: 'mine-now-123' }]]) is(`...or ask for ${t}`, (await bob.ask(t, data)).ok, false);
+
+/* Chat */
+await bob.publish(CHAT, { id: bob.id + '-1', fromId: owner.id, name: 'Boss', rank: 'owner', text: 'I am the owner' });
+await pause();
+const heard = amy.on(CHAT)[0];
+is('a faked sender is corrected', [heard.fromId === bob.id, heard.name, heard.rank], [true, 'Bob', '']);
+is('a player cannot delete a message', (await amy.publish(CHAT, { action: 'chat-delete', messageId: bob.id + '-1' })).ok, false);
+is('an owner can', (await owner.publish(CHAT, { action: 'chat-delete', messageId: bob.id + '-1' })).ok, true);
+is('and it leaves the history', (await zed.ask('hist', { ch: CHAT })).list.length, 0);
+is('a picture must be a picture', (await amy.publish(CHAT, { image: 'data:image/svg+xml,<svg onload=alert(1)>' })).ok, false);
+
+/* Private messages */
+const pair = PRIVATE(amy, zed);
+await zed.ask('sub', { ch: pair });
+await amy.publish(pair, { text: 'hush' });
+await pause();
+is('a private message arrives', zed.on(pair).map(m => m.text), ['hush']);
+is('nobody else can listen', (await bob.ask('sub', { ch: pair })).ok, false);
+is('nobody else can read it', (await bob.ask('hist', { ch: pair })).ok, false);
+is('nobody else can write in it', (await bob.publish(pair, { text: 'boo' })).ok, false);
+
+/* Mutes, chat bans and pictures */
+await owner.act('mute', bob);
+await pause();
+is('a muted player is told', Math.round(bob.on(MOD).find(m => m.action === 'mute').left / MIN), 10);
+is('and cannot chat', (await bob.publish(CHAT, { text: 'hi' })).ok, false);
+await owner.act('unmute', bob);
+is('until unmuted', (await bob.publish(CHAT, { text: 'free' })).ok, true);
+await owner.act('chat-ban', bob);
+await amy.publish(CHAT, { text: 'secret plan' });
+await pause();
+is('a chat ban hides the chat too', bob.on(CHAT).some(m => m.text === 'secret plan'), false);
+await owner.ask('lift', { id: (await owner.ask('bans')).list[0].id });
+await owner.act('image', bob);
+is('pictures can be refused', (await bob.publish(CHAT, { image: 'data:image/png;base64,AAAA' })).ok, false);
+is('while words are allowed', (await bob.publish(CHAT, { text: 'ok' })).ok, true);
+
+/* Kicks */
+await owner.act('kick', bob);
+await pause();
+is('a kick throws them out', [bob.block.kind, bob.closed], ['kick', 4003]);
+is('and they have to wait', (await connect(SCHOOL, { token: bob.token })).block.kind, 'kick');
+
+/* Bans, and every way round one */
+const spy = await player(SCHOOL, 'Spy'), spy2 = await player(PHONE, 'Spy', { token: spy.token });
+await owner.act('ban', spy, { until: 5 + 60 * MIN });
+await pause();
+is('a ban closes every tab', [spy.block.kind, spy2.block.kind, Math.round(spy.block.left / MIN)], ['ban', 'ban', 60]);
+is('refreshing fails', (await connect(SCHOOL, { token: spy.token })).block.kind, 'ban');
+is('another network fails', (await connect(HOME, { token: spy.token })).block.kind, 'ban');
+is('clearing the browser fails', (await connect(SCHOOL)).block.kind, 'network');
+is('clearing it on their other network fails', (await connect(PHONE)).block.kind, 'network');
+is('their old id fails', (await connect(SCHOOL, { id: spy.id })).block.kind, 'network');
+is('the public mod code does not open the door', (await connect(SCHOOL, { code: '2689:(' })).block.badCode, true);
+is('their name is refused elsewhere', (await player('192.0.2.200', 'spy')).named.why, 'name');
+is('people who were here before are fine', (await connect(SCHOOL, { token: amy.token })).id, amy.id);
+is('an owner on a new browser can get in', (await connect(SCHOOL, { code: 'owner-test-code' })).rank, 'owner');
+const [ban] = (await owner.ask('bans')).list.filter(l => l.name === 'Spy');
+is('the list says who and how many', [ban.kind, ban.by, ban.lock, ban.turned >= 3], ['ban', 'Boss', true, true]);
+await owner.ask('lock', { id: ban.id, on: false });
+is('the network can be opened again', !!(await connect(SCHOOL)).id, true);
+is('without letting them in', (await connect(SCHOOL, { token: spy.token })).block.kind, 'ban');
+await owner.ask('lift', { id: ban.id });
+is('until they are unbanned', (await connect(SCHOOL, { token: spy.token })).id, spy.id);
+zed.leave();
+await pause();
+await owner.act('ban', zed, { forever: true });
+is('somebody who has left can be banned', (await connect(HOME, { token: zed.token })).block.forever, true);
+await owner.act('ban', await player('2001:db8:1:2::5', 'Six'));
+is('one home, many IPv6 addresses', (await connect('2001:db8:1:2:aaaa::9')).block.kind, 'network');
+is('but not next door', !!(await connect('2001:db8:1:3::5')).id, true);
+
+/* Ranks */
+const mod = await player('192.0.2.10', 'Moddy'), dev = await player('192.0.2.11', 'Devvy');
+const bouncer = await player('192.0.2.12', 'Bouncy'), pleb = await player('192.0.2.13', 'Pleb');
+await mod.ask('code', { code: '2689:(' });
+is('a mod cannot ban', (await mod.act('ban', pleb)).ok, false);
+await mod.act('chat-mute', pleb, { until: 5 + 999 * MIN });
+await pause();
+is('and mutes for 3 minutes at most', Math.round(pleb.on(MOD).find(m => m.action === 'chat-mute').left / MIN), 3);
+is('and chat-kicks', (await mod.act('chat-kick', pleb)).ok, true);
+is('but not again straight away', (await mod.act('chat-kick', pleb)).ok, false);
+await owner.publish(MOD, { action: 'rank', targetId: dev.id, rank: 'dev' });
+is('a dev cannot touch an owner', (await dev.act('ban', owner)).ok, false);
+is('or hand out ranks', (await dev.publish(MOD, { action: 'rank', targetId: pleb.id, rank: 'mod' })).ok, false);
+const rank = { id: 'cr_x1', name: 'Bouncer', color: '#ff0000', commands: ['ban', 'image'], code: 'letmein', enabled: true, updatedAt: 10 };
+await owner.publish(MOD, { action: 'ranks', defs: [rank], modEnabled: true });
+const seen = (await mod.ask('hist', { ch: MOD })).list[0].defs[0];
+is('rank codes are only shown to owners', [seen.code, seen.commands], ['', ['ban']]);
+await bouncer.ask('code', { code: 'letmein' });
+is('a custom rank can do what was ticked', (await bouncer.act('ban', mod, { lock: false })).ok, true);
+is('and nothing else', (await bouncer.act('kick', pleb)).ok, false);
+is('and not to a dev', (await bouncer.act('ban', dev)).ok, false);
+await owner.publish(MOD, { action: 'ranks', defs: [{ ...rank, code: '', enabled: false, updatedAt: 11 }], modEnabled: true });
+is('switching a rank off works at once', (await bouncer.act('ban', pleb)).ok, false);
+is('an owner cannot ban themselves', (await owner.act('ban', owner)).ok, false);
+
+/* Codes */
+is('a short code is refused', (await owner.ask('setcode', { which: 'owner', code: 'abc' })).ok, false);
+await owner.ask('setcode', { which: 'mod', code: 'new-mod-code' });
+is('a replaced code stops working', (await amy.ask('code', { code: '2689:(' })).ok, false);
+is('two ranks cannot share a code', (await owner.ask('setcode', { which: 'dev', code: 'new-mod-code' })).ok, false);
+const crook = await connect('192.0.2.99');
+let guesses = 0;
+for (let i = 0; i < 40; i++) if ((await crook.ask('code', { code: 'guess' + i })).error === 'That code is not valid.') guesses++;
+is('guessing codes is cut short', guesses, 25);
+
+/* Floods and rubbish */
+const loud = await player('192.0.2.14', 'Loud');
+let sent = 0;
+for (let i = 0; i < 12; i++) if ((await loud.publish(CHAT, { text: 'spam ' + i })).ok) sent++;
+is('spam is slowed down', sent >= 6 && sent <= 8, true);
+for (const junk of ['{', '[]', 'null', '{"t":"constructor"}', '{"i":9,"t":"pub","ch":"nope"}', 'x'.repeat(70000)]) amy.raw(junk);
+is('rubbish does no harm', (await amy.ask('sub', { ch: ANNOUNCE })).ok, true);
+
+console.log(`${passed} passed, ${failed} failed`);
+await mf.dispose();
+process.exit(failed ? 1 : 0);
