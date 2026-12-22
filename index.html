@@ -448,7 +448,7 @@ sweep(document)})();</script>
     #usernameGate{position:fixed;inset:0;z-index:11000;display:none;
       align-items:center;justify-content:center;padding:1rem;
       background:rgba(1,7,10,.93);backdrop-filter:blur(10px);}
-    #usernameGate.visible{display:flex;}
+    #usernameGate.visible{display:flex;flex-direction:column;}
     .username-card{width:min(100%,370px);padding:1.8rem;border-radius:16px;
       border:1px solid rgba(57,229,140,.32);background:linear-gradient(155deg,#08120f,#030807);
       box-shadow:0 0 44px rgba(57,229,140,.12),0 28px 65px rgba(0,0,0,.7);}
@@ -869,6 +869,13 @@ sweep(document)})();</script>
       color:#fff;font:600 .85rem 'Rajdhani',sans-serif;outline:none;}
     #blockerStaff button{margin:.5rem 0 0 .4rem;}
     #blockerStaff p{min-height:1.2em;margin-top:.5rem;color:#ffadad;}
+    .save-code{margin:1rem 0;padding:.9rem;text-align:center;font:700 1.15rem/1 monospace;letter-spacing:.12em;color:#39e58c;
+      border:1px dashed rgba(57,229,140,.45);border-radius:10px;background:rgba(57,229,140,.06);user-select:all;}
+    .save-code-form{margin-top:1.1rem;}
+    .save-code-form input{width:100%;padding:.65rem .8rem;margin-bottom:.5rem;text-align:center;text-transform:uppercase;letter-spacing:.1em;
+      border:1px solid rgba(57,229,140,.3);border-radius:8px;background:rgba(0,0,0,.35);color:#fff;font:inherit;}
+    .gate-save-code{width:min(100%,370px);text-align:center;}
+    .gate-save-code summary{cursor:pointer;color:#8ff0b8;font-size:.86rem;margin-bottom:.8rem;}
     .mod-duration{display:flex;gap:.5rem;margin-bottom:.6rem;}
     .mod-duration input,.mod-duration select{padding:.5rem .6rem;border:1px solid rgba(255,200,40,.24);border-radius:7px;
       background:#151208;color:#fff;font:600 .85rem 'Rajdhani',sans-serif;outline:none;}
@@ -2840,7 +2847,7 @@ window.__idkServer = (function(address){
   const s = {
     id: '', rank: '', limits: {}, blocked: null, ask: ask, up: function(){ return ready; },
     // filled in by the page
-    onwelcome: null, onrank: null, onlimits: null, onrefused: null, onname: null
+    onwelcome: null, onsaves: null, onrank: null, onlimits: null, onrefused: null, onname: null
   };
 
   function fail(message, why){ const e = new Error(message); e.why = why || ''; e.said = true; return e; }
@@ -2892,10 +2899,14 @@ window.__idkServer = (function(address){
   function welcome(r){
     if(r.token){ token = r.token; write(TOKEN_KEY, token); }
     write(DEVICE_KEY, r.id);
-    if(s.blocked) return startAgain();   // let back in
+    if(s.blocked){                       // let back in
+      if(r.mine && window.__idkCloud) window.__idkCloud.door(code.toUpperCase().replace(/[^A-Z0-9]/g, '').match(/.{4}/g).join('-'));
+      return startAgain();
+    }
     tries = 0; code = ''; ready = true; named = false;
     s.id = r.id; s.rank = r.rank; s.limits = ends(r.limits);
     if(s.onwelcome) s.onwelcome();
+    if(s.onsaves) s.onsaves(r);
     // Pick up where a dropped connection left off.
     if(identity) sendIdentity().catch(function(){});
     channels.forEach(function(ch){ if(ch !== USERS) join(ch); });
@@ -2927,7 +2938,7 @@ window.__idkServer = (function(address){
       if(!w) return;
       waiting.delete(m.i);
       clearTimeout(w.timer);
-      return m.ok ? w.yes(m) : w.no(fail(m.error, m.why));
+      return m.ok ? w.yes(m) : w.no(Object.assign(fail(m.error, m.why), {refused:true}));
     }
     if(m.t === 'msg'){
       // Time left is sent rather than an end time, so a wrong clock still counts it right.
@@ -2985,7 +2996,7 @@ window.__idkServer = (function(address){
         button.hidden = true;
       }else{
         title.textContent = 'NO NEW PLAYERS RIGHT NOW';
-        text.textContent = 'Someone on your network is banned, so new players on it are being kept out for another ' + howLong(left) + '. An owner can open it sooner.';
+        text.textContent = 'Someone on your network is banned, so new players on it are being kept out for another ' + howLong(left) + '. An owner can open it sooner. If you have played here before, enter your save code.';
         button.hidden = true;
       }
     };
@@ -2999,13 +3010,13 @@ window.__idkServer = (function(address){
       paintBlock.check = setTimeout(function(){ again = true; connect(); }, Math.min(60000, Math.max(3000, until - Date.now() + 500)));
     }
   }
-  /* An owner on a new browser would otherwise be shut out by their own ban. */
+  /* A player with a save code is not new. Nor is an owner, who would otherwise be shut out by their own ban. */
   function staffDoor(card, wrong){
     let form = document.getElementById('blockerStaff');
     if(!form){
       form = document.createElement('form');
       form.id = 'blockerStaff';
-      form.innerHTML = '<input type="password" autocomplete="off" placeholder="Owner or dev code" aria-label="Owner or dev code"><button type="submit">LET ME IN</button><p role="alert"></p>';
+      form.innerHTML = '<input type="password" autocomplete="off" placeholder="Your save code" aria-label="Save code, or an owner or dev code"><button type="submit">LET ME IN</button><p role="alert"></p>';
       form.onsubmit = function(e){ e.preventDefault(); code = form.firstElementChild.value.trim(); if(code){ again = true; connect(); } };
       card.appendChild(form);
     }
@@ -3017,6 +3028,10 @@ window.__idkServer = (function(address){
     window.addEventListener('beforeunload', function(e){ e.stopImmediatePropagation(); }, true);
     location.reload();
   }
+
+  s.startAgain = startAgain;
+  // Another tab has become somebody else, so this one has to follow.
+  window.addEventListener('storage', function(e){ if(e.key === TOKEN_KEY && e.newValue && token && e.newValue !== token) startAgain(); });
 
   /* The few PubNub calls the rest of the page makes, answered by the server. */
   s.client = {
@@ -3057,6 +3072,288 @@ window.__idkServer = (function(address){
   connect();
   return s;
 })(IDK_SERVER);
+</script>
+<script id="idk-cloud">
+/* ══ KEPT ON THE SERVER ══
+   The page has always kept a player's things in the browser, and still does. This
+   sends a copy to the server as they change, and brings it back when the browser
+   is behind: because it was used elsewhere, or because somebody typed their save
+   code into a new one.
+
+   The server numbers every save. This page remembers the number it last saw, and
+   a fingerprint of each thing as it was then, so it can tell which side changed.
+   Where both did, the server's copy wins. */
+window.__idkCloud = (function(server){
+  if(!server) return null;
+  const STATE = 'idkgg_cloud_v1', INCOMING = 'idkgg_cloud_incoming_v1', CODE = 'idkgg_save_code_v1', PREVIOUS = 'idkgg_cloud_previous_v1';
+  const TOKEN = 'idkgg_server_token_v1', THREADS = 'idkgg_dm_threads_v1', IDENTITY = 'idkgg_identity_v1';
+  const WALLET = 'idkgg_wallet_v1', SNAPSHOT = 'idkgg_save_v2';
+  const PROGRESS = [WALLET, 'idkgg_clicker_v1', 'idkgg_shop_v1', 'idkgg_pfp_cosmetics_v1', 'neon_casino_save_v1'];
+  const KEYS = PROGRESS.concat(['idkgg_cosrank_v1', 'idkgg_username_v1', 'idkgg_pfp_v1', 'orion_favs', 'orion_theme_hue',
+    'orion_chat_volume', 'orion_notif_disabled', 'orion_disguise_img', THREADS, 'idkgg_dm_unread_v1', 'idkgg_ulog_seen_v1', 'idkgg_ulog_dismissed_v1']);
+  const EVERY = 20000;                 // at most one save in this time, unless money is spent or the page is closing
+  let biggest = 120000;                // anything larger stays in the browser
+
+  const read = function(k){ try{ return window.localStorage.getItem(k); }catch(e){ return null; } };
+  const write = function(k, v){ try{ window.localStorage.setItem(k, v); return true; }catch(e){ return false; } };
+  const drop = function(k){ try{ window.localStorage.removeItem(k); }catch(e){} };
+  const safe = function(v){ return String(v).replace(/[&<>"']/g, function(c){ return '&#' + c.charCodeAt(0) + ';'; }); };
+  const parse = function(raw){ try{ const o = JSON.parse(raw); return o && typeof o === 'object' ? o : null; }catch(e){ return null; } };
+  function print(v){
+    if(v === null) return '';
+    let a = 0x811c9dc5, b = 0x1b873593;
+    for(let i = 0; i < v.length; i++){ const c = v.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b ^ c, 597399067) + 13 | 0; }
+    return v.length + ':' + (a >>> 0).toString(36) + (b >>> 0).toString(36);
+  }
+
+  /* What this browser holds, as it would be sent. The server has private messages
+     already, so only the list of conversations goes. */
+  function held(k){
+    let v = read(k);
+    if(v !== null && k === THREADS){
+      const all = parse(v) || {}, list = {};
+      Object.keys(all).forEach(function(id){ const t = all[id] || {}; list[id] = {peerId:t.peerId, peerName:t.peerName, peerRank:t.peerRank, lastAt:t.lastAt, messages:[]}; });
+      v = JSON.stringify(list);
+    }
+    return v !== null && v.length > biggest ? null : v;
+  }
+
+  /* Put the server's copy of one thing in this browser. The page trusts whichever
+     copy has the latest time on it, so it has to be made the latest. */
+  function place(k, v, live){
+    try{ window.sessionStorage.removeItem(k); }catch(e){}
+    ['/', location.pathname.slice(0, location.pathname.lastIndexOf('/') + 1)].forEach(function(path){ try{ document.cookie = k + '=;path=' + path + ';max-age=0;SameSite=Lax'; }catch(e){} });
+    if(v === null) drop(k);
+    else{
+      const o = PROGRESS.indexOf(k) !== -1 || k === THREADS ? parse(v) : null;
+      if(o && k === THREADS) v = JSON.stringify(Object.assign(o, live ? parse(read(k)) : null));
+      else if(o && 't' in o){ const now = parse(read(k)); o.t = Math.max(Date.now(), (now && Number(now.t) || 0) + 1); v = JSON.stringify(o); }
+      write(k, v);
+    }
+    return print(held(k));
+  }
+
+  function state(){
+    const s = parse(read(STATE)) || {};
+    const none = {id:server.id, rev:0, tag:'', seen:{}};
+    // Before the server has answered there is no id to compare with.
+    return s.replace || !server.id || s.id === server.id ? Object.assign(none, s) : none;
+  }
+  const put = function(s){ write(STATE, JSON.stringify(s)); };
+
+  /* Things fetched on the last visit to this page go in now, before anything reads them. */
+  (function(){
+    const got = parse(read(INCOMING));
+    if(!got) return;
+    drop(INCOMING);
+    Object.keys(got.take).forEach(function(k){ if(KEYS.indexOf(k) !== -1) got.seen[k] = [place(k, got.take[k]), print(got.take[k])]; });
+    drop(SNAPSHOT);                      // the browser's own snapshot is of the old things
+    write('idkgg_save_v2_wipe', '1');
+    drop(IDENTITY);                      // a second copy of the name and picture
+    put({id:got.id, rev:got.rev, tag:got.tag, seen:got.seen});
+  })();
+
+  let works = false, busy = false, last = 0, flying = null;
+  function lost(s){ return PROGRESS.some(function(k){ return s.seen[k] && s.seen[k][1] && read(k) === null; }); }
+
+  /* Send whatever has changed. Answers 'saved', 'behind' if another browser had saved something newer, 'replaced'
+     if that put other money here, or '' if it did not work. */
+  function push(now){
+    if(!works || !server.up() || (busy && !now)) return Promise.resolve('');
+    const s = state();
+    if(s.replace || lost(s)) return Promise.resolve('');
+    // Something sent and not yet answered counts as sent.
+    const on = s.sent || s, seen = Object.assign({}, s.seen, s.sent && s.sent.seen), set = {}, next = {};
+    KEYS.forEach(function(k){ const v = held(k), p = print(v); if(p !== (seen[k] || [''])[0]){ set[k] = v; next[k] = [p, p]; } });
+    if(!Object.keys(set).length) return s.sent && flying ? flying : Promise.resolve(s.sent ? '' : 'saved');
+    const tag = Math.random().toString(36).slice(2, 12);
+    s.sent = {rev:on.rev + 1, tag:tag, seen:Object.assign({}, s.sent && s.sent.seen, next)};
+    put(s);
+    return flying = send({rev:on.rev, was:on.tag, tag:tag, set:set}, now);
+  }
+  async function send(what, now){
+    busy = true; last = Date.now();
+    let how = '';
+    try{
+      const r = await server.ask('save', what), then = state();
+      if(!r.stale){ settle(then, {rev:r.rev, tag:what.tag}); how = 'saved'; }
+      else{ delete then.sent; put(then); how = await pull() ? 'replaced' : 'behind'; }
+    }catch(e){
+      // Without an answer it may still have arrived, which is settled on the next connection.
+      if(e.refused){
+        const then = state();
+        delete then.sent;
+        put(then);
+        // Large pictures may have to stay behind, but money may not.
+        if(e.why === 'size' && biggest > 20000){ biggest = 20000; busy = false; return push(now); }
+      }
+    }
+    busy = false;
+    return how;
+  }
+  /* Did what was sent arrive? The tag tells. An answer to an earlier save changes nothing. */
+  function settle(s, r){
+    if(!s.sent || s.sent.tag !== r.tag) return;
+    Object.assign(s.seen, s.sent.seen);
+    s.rev = r.rev; s.tag = r.tag;
+    delete s.sent;
+    put(s);
+  }
+
+  /* Look at the server's copy and take what is newer. Says whether that changed the money here. */
+  async function pull(){
+    const r = await server.ask('load'), s = state(), take = {}, seen = {};
+    const theirs = function(k){ return k in r.data ? r.data[k] : null; }, was = function(k){ return s.seen[k] || ['', '']; };
+    // Money and what it bought go together, or something could be kept and its price handed back.
+    const progress = PROGRESS.some(function(k){ return print(theirs(k)) !== was(k)[1] || (theirs(k) !== null && read(k) === null); });
+    KEYS.forEach(function(k){
+      const p = print(theirs(k)), mine = print(held(k));
+      if(!s.replace && p === mine) seen[k] = [mine, p];
+      else if(!s.replace && (PROGRESS.indexOf(k) === -1 ? p === was(k)[1] : !progress)) seen[k] = was(k);   // only this side changed, so it goes up next
+      else take[k] = theirs(k);
+    });
+    const after = {id:server.id, rev:r.rev, tag:r.tag, seen:seen};
+    if(!Object.keys(take).length){ put(after); return false; }
+    const loading = document.getElementById('loader');
+    if(s.replace || (loading && !loading.classList.contains('done'))){
+      // Nothing has started yet, so begin again with the right things in place.
+      if(write(INCOMING, JSON.stringify(Object.assign({take:take}, after)))){ write(STATE, '{}'); server.startAgain(); return true; }
+      if(s.replace) return true;
+    }
+    // Otherwise it looks to the page as if another tab had changed them.
+    Object.keys(take).forEach(function(k){ seen[k] = [place(k, take[k], true), print(take[k])]; });
+    put(after);
+    Object.keys(take).forEach(function(k){ try{ window.dispatchEvent(new StorageEvent('storage', {key:k, newValue:read(k)})); }catch(e){} });
+    window.dispatchEvent(new CustomEvent('idkgg-wallet', {detail:{}}));
+    return WALLET in take;
+  }
+
+  server.onsaves = function(r){
+    works = typeof r.rev === 'number';
+    if(!works) return;                   // a server from before it kept anything
+    const s = state();
+    settle(s, r);
+    delete s.sent;
+    // It writes things down once a minute, so after a restart it can have forgotten the last of them. This browser has not.
+    if(r.rev < s.rev) Object.assign(s, {rev:r.rev, tag:r.tag, seen:{}});
+    put(s);
+    if(s.replace || s.rev !== r.rev || s.tag !== r.tag || lost(s)) pull().catch(function(){});
+    else push();
+  };
+  setInterval(function(){ if(Date.now() - last > EVERY) push(); }, 3000);
+  // Added late, so that everything else has put its things away first.
+  window.addEventListener('load', function(){
+    document.addEventListener('visibilitychange', function(){ if(document.hidden) push(true); });
+    window.addEventListener('pagehide', function(){ push(true); });
+  });
+  // Money spent or taken away is sent at once.
+  let had = null;
+  window.addEventListener('idkgg-wallet', function(){
+    const w = parse(read(WALLET));
+    let has = null;
+    try{ has = BigInt(String(w && w.balance).split('.')[0]); }catch(e){}
+    if(had !== null && has !== null && has < had) push(true);
+    had = has;
+  });
+
+  /* A bet is only played once the server has the stake. Otherwise a player could cut the connection, lose, and
+     use their save code to get back the money from before. Answers 'yes', 'changed' if other money has been put
+     here since, or 'no'. */
+  async function stake(){
+    for(let i = 0; i < 30 && !server.up(); i++){
+      const s = state();
+      if(!works && !s.rev && !s.replace) return 'yes';       // never been on the server, so nothing to go back to
+      await new Promise(function(ok){ setTimeout(ok, 200); });
+    }
+    if(server.up() && !works) return 'yes';
+    for(let i = 0; i < 3; i++){
+      const how = await push(true);
+      if(how === 'saved') return 'yes';
+      if(how === 'replaced') return 'changed';
+      if(how !== 'behind') return 'no';
+    }
+    return 'no';
+  }
+
+  /* ── the save code ── */
+  function become(token){
+    if(!write(TOKEN, token)) throw new Error('This browser is not letting the site keep anything.');
+    write(STATE, '{"replace":true}');
+    drop(THREADS);
+    server.startAgain();
+  }
+  function useCode(text){
+    const typed = String(text || '').trim();
+    return push(true).then(function(){ return server.ask('login', {code:typed}); }).then(function(r){
+      // So that this browser's own player can be gone back to. Anybody reached by a code has that code already.
+      if(!read(PREVIOUS)) write(PREVIOUS, JSON.stringify({id:server.id, token:read(TOKEN), code:read(CODE), name:read('idkgg_username_v1') || ''}));
+      write(CODE, typed.toUpperCase().replace(/[^A-Z0-9]/g, '').match(/.{4}/g).join('-'));
+      become(r.token);
+    });
+  }
+  function useForm(form){
+    form.addEventListener('submit', function(e){
+      e.preventDefault(); e.stopPropagation();
+      const box = form.querySelector('input'), note = form.querySelector('[role=status]');
+      if(!box.value.trim()){ box.focus(); return; }
+      note.textContent = 'Checking…';
+      useCode(box.value).catch(function(err){ note.textContent = err.message; box.select(); });
+    });
+  }
+  const FORM = '<input type="text" maxlength="24" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX" aria-label="Save code"><button type="submit" class="settings-btn" style="text-align:center">BRING MY THINGS BACK</button><p class="moderation-note" role="status"></p>';
+  window.openSaveCode = function(){
+    const code = read(CODE), saved = parse(read(PREVIOUS)), before = saved && saved.id !== server.id ? saved : null;
+    showPopup('SAVE CODE',
+      '<p>Your money, items, favourites and settings are saved on the server by themselves. In this browser they are always here when you come back.</p>'
+      + '<p style="margin-top:.7rem">This code brings them to another computer, or back after your browser is cleared. You get what you have now, so it cannot undo a lost bet. Write it down, and keep it secret: anyone who has it can use your account.</p>'
+      + '<div class="save-code" id="saveCode">' + (code ? safe(code) : '…') + '</div>'
+      + '<button class="settings-btn" type="button" id="saveCodeCopy">⧉ Copy</button>'
+      + '<button class="settings-btn" type="button" id="saveCodeNew">↻ Make a new code</button>'
+      + '<p class="moderation-note" id="saveCodeNote" role="status">' + (code ? 'A new code stops this one, and signs out any other computer using it.' : '') + '</p>'
+      + '<form id="saveCodeForm" class="save-code-form"><label>HAVE A CODE FROM ANOTHER COMPUTER?</label>' + FORM + '</form>'
+      + (before ? '<button class="settings-btn" type="button" id="saveCodeBack">↩ Go back to ' + safe(before.name || 'who I was before') + '</button>' : ''));
+    const shown = document.getElementById('saveCode'), note = document.getElementById('saveCodeNote');
+    const make = function(){
+      return server.ask('savecode').then(function(r){ write(CODE, r.code); shown.textContent = r.code; note.textContent = 'This is your code. Write it down.'; },
+        function(e){ if(!read(CODE)) shown.textContent = '—'; note.textContent = e.message; });
+    };
+    if(!code) make();
+    document.getElementById('saveCodeNew').onclick = make;
+    document.getElementById('saveCodeCopy').onclick = function(){
+      const say = function(ok){ note.textContent = ok ? 'Copied.' : 'This browser will not copy it, so please write it down.'; };
+      try{ navigator.clipboard.writeText(shown.textContent).then(function(){ say(true); }, function(){ say(false); }); }catch(e){ say(false); }
+    };
+    useForm(document.getElementById('saveCodeForm'));
+    if(before) document.getElementById('saveCodeBack').onclick = function(){
+      push(true).then(function(){
+        // Nothing of the player who is leaving stays behind, as this may be a friend's computer.
+        drop(PREVIOUS);
+        if(before.code) write(CODE, before.code); else drop(CODE);
+        become(before.token);
+      });
+    };
+  };
+  /* On the first screen, for somebody arriving in a new browser. */
+  document.addEventListener('DOMContentLoaded', function(){
+    const card = document.getElementById('usernameForm');
+    if(!card || read('idkgg_username_v1')) return;
+    const form = document.createElement('form');
+    form.className = 'save-code-form gate-save-code';
+    form.innerHTML = '<details><summary>Played before? Use your save code</summary>' + FORM + '</details>';
+    card.after(form);
+    useForm(form);
+  });
+
+  return {
+    // Kept out of exported files, which people share: whoever holds these is that player.
+    secret: [TOKEN, CODE, STATE, INCOMING, PREVIOUS],
+    // And left alone by imported ones, or anybody could lose their money and import it back.
+    kept: PROGRESS.concat(SNAPSHOT),
+    stake: stake,
+    door: function(code){ write(CODE, code); write(STATE, '{"replace":true}'); },
+    push: push, state: state
+  };
+})(window.__idkServer);
 </script>
 <script>
 /* Storage on ChromeOS can be disabled for locally-opened files, Guest mode,
@@ -4979,6 +5276,7 @@ function openSettings(){showPopup('SETTINGS',
     +`</label>`
   +`</div>`
   +`<button class="settings-btn" onclick="openProfile()">🖼 Profile Picture</button>`
+  +(window.openSaveCode ? `<button class="settings-btn" onclick="openSaveCode()">☁ Save Code</button>` : '')
   +`<button class="settings-btn" onclick="openTabCloak()">⚑ Tab Cloak</button>`
   +`<button class="settings-btn" onclick="saveData()">↓ Export Data</button>`
   +`<button class="settings-btn" onclick="document.getElementById('importData').click()">↑ Import Data</button>`);}
@@ -4993,7 +5291,7 @@ function openTabCloak(){showPopup('TAB CLOAK',
     +`<button class="preset-btn" onclick="applyPreset('Khan Academy','https://cdn.kastatic.org/images/favicon.ico')"><img src="https://cdn.kastatic.org/images/favicon.ico" onerror="this.style.display='none'">Khan Academy</button>`
   +`</div>`);}
 function showContact(){showPopup('CONTACT',`<p>Discord: <a href="https://discord.gg/NAFw4ykZ7n" target="_blank">discord.gg/NAFw4ykZ7n</a></p><p>Email: <a href="mailto:gn.math.business@gmail.com">gn.math.business@gmail.com</a></p>`);}
-function loadPrivacy(){showPopup('PRIVACY POLICY',`<h2>PRIVACY POLICY</h2><p>Last updated December 22, 2026</p><p>This Privacy Notice for gn-math describes how and why we might process your personal information.</p><h3>KEY POINTS</h3><p><strong>Personal data:</strong> Processed based on your interactions.</p><p><strong>Chat:</strong> The IDK.GG server, which runs on Cloudflare, keeps your name, rank and any ban, the last 100 chat messages, and the last 100 messages of each private conversation, for up to 30 days. It does not keep your internet address, only a scrambled code that recognises the same network.</p><p><strong>Sensitive data:</strong> Not collected.</p><p><strong>Third parties:</strong> Not collected.</p><p>Questions? <a href="https://discord.gg/NAFw4ykZ7n" target="_blank">discord.gg/NAFw4ykZ7n</a></p>`);}
+function loadPrivacy(){showPopup('PRIVACY POLICY',`<h2>PRIVACY POLICY</h2><p>Last updated December 22, 2026</p><p>This Privacy Notice for gn-math describes how and why we might process your personal information.</p><h3>KEY POINTS</h3><p><strong>Personal data:</strong> Processed based on your interactions.</p><p><strong>Chat:</strong> The IDK.GG server, which runs on Cloudflare, keeps your name, rank and any ban, the last 100 chat messages, and the last 100 messages of each private conversation, for up to 30 days. It does not keep your internet address, only a scrambled code that recognises the same network.</p><p><strong>Your things:</strong> So that they are there when you come back, the server also keeps your money, items, progress in the casino and cookie clicker, name, profile picture, favourites, settings and the list of people you have messaged. They are deleted if you stay away for 400 days.</p><p><strong>Sensitive data:</strong> Not collected.</p><p><strong>Third parties:</strong> Not collected.</p><p>Questions? <a href="https://discord.gg/NAFw4ykZ7n" target="_blank">discord.gg/NAFw4ykZ7n</a></p>`);}
 function loadDMCA(){showPopup('DMCA',`<p>Own a game on <strong>gn-math</strong> and want it removed?</p><ol><li><a href="https://discord.gg/D4c9VFYWyU" target="_blank">Discord</a> → DM <strong>breadbb</strong> <strong>[INSTANT]</strong></li><li>Email <a href="mailto:gn.math.business@gmail.com">gn.math.business@gmail.com</a> — subject: <code>!DMCA</code> <strong>[DELAYED]</strong></li></ol><p>Include proof of ownership.</p>`);}
 
 let _statsCache=null;
@@ -5054,6 +5352,8 @@ async function saveData(){
   alert("Exporting your saved data. This can take a moment.");
   const result={cookies:document.cookie,localStorage:siteStorage.snapshot(),sessionStorage:{},indexedDB:{},caches:{}};
   try{ for(let i=0;i<sessionStorage.length;i++){ const k=sessionStorage.key(i); if(k) result.sessionStorage[k]=sessionStorage.getItem(k); } }catch(e){}
+  const secret=window.__idkCloud?window.__idkCloud.secret:[];
+  secret.forEach(k=>delete result.localStorage[k]);
   const dbs=(window.indexedDB && typeof indexedDB.databases==='function') ? await indexedDB.databases().catch(()=>[]) : [];
   for(const db of dbs){if(!db.name)continue;result.indexedDB[db.name]={};
     await new Promise((res,rej)=>{const req=indexedDB.open(db.name,db.version);req.onerror=()=>rej(req.error);req.onsuccess=()=>{const d=req.result,names=Array.from(d.objectStoreNames);if(!names.length){res();return;}const tx=d.transaction(names,'readonly');Promise.all(names.map(n=>{result.indexedDB[db.name][n]=[];return new Promise((rs,rj)=>{const r=tx.objectStore(n).getAll();r.onsuccess=()=>{result.indexedDB[db.name][n]=sanitize(r.result,1000,100);rs();};r.onerror=()=>rj(r.error);});})).then(res);};}); }
@@ -5071,6 +5371,8 @@ async function loadData(event){
   alert("This might take a while.");
   const reader=new FileReader();
   reader.onload=async e=>{try{const data=JSON.parse(e.target.result);
+    const cloud=window.__idkCloud,skip=cloud?cloud.secret.concat(cloud.kept):[];let kept=false;
+    const mayTake=k=>{if(!skip.includes(k))return true;if(cloud.kept.includes(k))kept=true;return false;};
     if(data.cookies)data.cookies.split(';').forEach(c=>{
       /* Route the import through the budget guard too: a .data file made by an
          old version can carry a bloated path=/ cookie, and writing it back
@@ -5079,7 +5381,7 @@ async function loadData(event){
       if(eq <= 0) return;
       const nm = c.slice(0, eq).trim();
       const val = c.slice(eq + 1).trim();
-      if(!nm || nm.charAt(0) === '_') return;
+      if(!nm || nm.charAt(0) === '_' || !mayTake(nm)) return;
       if(typeof window.__idkggCookieWrite === 'function'){
         let plain = val;
         try{ plain = decodeURIComponent(val); }catch(_e){} // one odd cookie must not fail the whole import
@@ -5088,9 +5390,9 @@ async function loadData(event){
         try{ document.cookie = nm + '=' + val + ';path=/;max-age=63072000;SameSite=Lax'; }catch(_e){}
       }
     });
-    if(data.localStorage)for(const k in data.localStorage)siteStorage.set(k,data.localStorage[k]);
-    if(data.sessionStorage)for(const k in data.sessionStorage)try{sessionStorage.setItem(k,data.sessionStorage[k]);}catch(_e){}
-    alert(siteStorage.available ? 'Data loaded! Reload this page to use it.' : 'The data loaded for this session, but this Chromebook is blocking permanent storage.');
+    if(data.localStorage)for(const k in data.localStorage)if(mayTake(k))siteStorage.set(k,data.localStorage[k]);
+    if(data.sessionStorage)for(const k in data.sessionStorage)if(mayTake(k))try{sessionStorage.setItem(k,data.sessionStorage[k]);}catch(_e){}
+    alert(siteStorage.available ? 'Data loaded! Reload this page to use it.' + (kept ? ' Your money, items and casino progress stay as they are now, because those are saved on the server.' : '') : 'The data loaded for this session, but this Chromebook is blocking permanent storage.');
   }catch(err){ alert('That file could not be imported. Please choose a valid .data export.'); }};
   reader.readAsText(file);
 }
@@ -6237,7 +6539,7 @@ function clearDisguiseImg(){
         + '<button type="button" class="settings-btn" onclick="document.getElementById(\'profilePfpInput\').click()">⬆ UPLOAD NEW</button>'
         + '<button type="button" class="settings-btn" onclick="clearPfp()">✕ REMOVE</button>'
       + '</div>'
-      + '<p class="moderation-note" style="text-align:center">Your picture is stored on this device and shared with the people online.</p>'
+      + '<p class="moderation-note" style="text-align:center">Your picture is saved with your other things and shared with the people online.</p>'
     );
     setTimeout(function(){
       wirePfpInput('profilePfpInput');
@@ -6555,6 +6857,7 @@ function clearDisguiseImg(){
     lastRosterAt = Date.now();
     // Keep the owner panel's user picker in step with the live roster.
     if(hasModPowers() && document.getElementById('ownerTargetSelect')) refreshOwnerTargets();
+    refreshOwnerMoneyTargets();
     // The Rank Builder's holders lists update live as people join, leave or
     // get a rank.
     if(document.getElementById('rankBuilderRoot')) refreshRankBuilderLive();
@@ -8769,7 +9072,7 @@ function clearDisguiseImg(){
     {usage:'/matrix <message>',       desc:'Neon-green matrix text'},
     {usage:'/big <message>',          desc:'Big text'},
     {usage:'/shout <message>',        desc:'Big highlighted shout text'},
-    {usage:'/give <user> <amount>',   desc:'Add money to a player\u2019s balance'},
+    {usage:'/give <user> <amount>',   desc:'Add money to a player\u2019s balance. Leave out the user to give it to yourself'},
     {usage:'/take <user> <amount>',   desc:'Remove money from a player\u2019s balance'},
     {usage:'/setmoney <user> <amount>', desc:'Set a player\u2019s balance to an exact amount'},
     {usage:'/balance [user]',         desc:'Show your balance, or another player\u2019s'},
@@ -9023,9 +9326,11 @@ function clearDisguiseImg(){
     const q = String(query || '').trim();
     if(!q) return null;
     const lower = q.toLowerCase();
-    if(myName && lower === String(myName).toLowerCase()) return { id:myId, name:myName, rank:myRank, self:true };
+    const self = { id:myId, name:myName, rank:myRank, self:true };
+    if(myName && lower === String(myName).toLowerCase()) return self;
     const exact = onlineUsers.find(function(u){ return String(u.name).toLowerCase() === lower; });
     if(exact) return exact;
+    if(lower === 'me') return self;      // after the exact names, in case somebody is called Me
     const prefix = onlineUsers.find(function(u){ return String(u.name).toLowerCase().indexOf(lower) === 0; });
     if(prefix) return prefix;
     return onlineUsers.find(function(u){ return String(u.name).toLowerCase().indexOf(lower) !== -1; }) || null;
@@ -9111,8 +9416,8 @@ function clearDisguiseImg(){
 
     /* ── /give, /take, /setmoney ── need a target and an amount. */
     const parts = String(arg || '').trim().split(/\s+/).filter(Boolean);
-    if(!parts.length) return fail(`Usage: /${name} <user> <amount>`);
-    if(parts.length < 2) return fail(`Usage: /${name} <user> <amount>`);
+    if(parts.length === 1 && parseMoneyAmount(parts[0]).ok) parts.unshift(myName);   // just an amount means the owner's own money
+    if(parts.length < 2) return fail(`Usage: /${name} <user> <amount>, or /${name} <amount> for yourself`);
 
     const amountText = parts[parts.length - 1];
     const whoText = parts.slice(0, parts.length - 1).join(' ');
@@ -9757,11 +10062,14 @@ function clearDisguiseImg(){
   function refreshOwnerMoneyTargets(){
     const sel = document.getElementById('ownerMoneyUser');
     if(!sel) return;
-    const prev = sel.value;
+    /* The owner is picked to begin with. If somebody else was picked and has
+       left, nobody is, so that their money command never lands on the owner. */
+    const prev = sel.options.length ? sel.value : myName;
     const list = onlineUsers.filter(function(u){ return u.id !== myId; });
     sel.innerHTML = '<option value="">\u2014 PICK A USER \u2014</option>'
+      + '<option value="' + escapeHtml(myName) + '">ME (' + escapeHtml(myName) + ')</option>'
       + list.map(function(u){ return '<option value="' + escapeHtml(u.name) + '">' + escapeHtml(u.name) + '</option>'; }).join('');
-    if(prev && list.some(function(u){ return u.name === prev; })) sel.value = prev;
+    if(prev === myName || list.some(function(u){ return u.name === prev; })) sel.value = prev;
   }
 
   function refreshOwnerTargets(){
@@ -14443,6 +14751,27 @@ function takeBet(amount){
   writeSave();
 }
 
+/* Take the stake, and play once the server has it. If it cannot be reached
+   the stake goes straight back and nothing is played. */
+function placeBet(bet, play, refuse){
+  takeBet(bet);
+  var cloud = window.__idkCloud;
+  if(!cloud) return play();
+  cloud.stake().then(function(answer){
+    if(answer === "yes") return play();
+    if(answer === "no"){
+      save.balance = Money.store(Money.add(save.balance, bet));
+      save.wagered = Money.store(Money.sub(save.wagered, bet));
+      renderBalance();
+      writeSave();
+    }
+    var why = answer === "no" ? "The server cannot be reached, so your bet was not placed."
+      : "Your money was used somewhere else, so your bet was not placed.";
+    toast(why, "err");
+    refuse(why);
+  });
+}
+
 /* Credit a payout (0 = loss). */
 function payOut(amount, gameLabel, bet, resultLabel){
   if(amount > 0){
@@ -14463,6 +14792,7 @@ function payOut(amount, gameLabel, bet, resultLabel){
   renderStats();
   renderHistory();
   writeSave();
+  if(window.__idkCloud) window.__idkCloud.push(true);
   if(amount > 0) bumpBalance(1);
   return delta;
 }
@@ -14651,8 +14981,14 @@ function doSpin(){
   $("slotsMsg").textContent = "Spinning\u2026";
   $("spinBtn").disabled = true;
 
-  takeBet(bet);
+  placeBet(bet, function(){ rollReels(bet); }, function(why){
+    spinning = false;
+    $("spinBtn").disabled = false;
+    $("slotsMsg").textContent = why;
+  });
+}
 
+function rollReels(bet){
   var finals = [];
   for(var r = 0; r < 3; r++){
     finals.push([pickSymbol(), pickSymbol(), pickSymbol()]);
@@ -14723,8 +15059,14 @@ function doFlip(){
   msg.textContent = "Flipping\u2026";
   $("flipBtn").disabled = true;
 
-  takeBet(bet);
+  placeBet(bet, function(){ tossCoin(bet, coin, msg); }, function(why){
+    flipping = false;
+    $("flipBtn").disabled = false;
+    msg.textContent = why;
+  });
+}
 
+function tossCoin(bet, coin, msg){
   /* honest 50/50 */
   var result = Math.random() < 0.5 ? "heads" : "tails";
 
@@ -14899,8 +15241,18 @@ function dealBj(){
   var bet = readBet($("bjBet"), "Blackjack");
   if(!bet) return;
 
-  takeBet(bet);
+  bjState.active = true;
+  bjState.done = true;           /* nothing to hit or stand on yet */
+  setBjButtons("");
+  bjMsg("Dealing\u2026");
+  placeBet(bet, function(){ dealHands(bet); }, function(why){
+    bjState.active = false;
+    setBjButtons("idle");
+    bjMsg(why);
+  });
+}
 
+function dealHands(bet){
   bjState.active = true;
   bjState.bet = bet;
   bjState.player = [];
@@ -17473,11 +17825,31 @@ if($coin){
   });
 }
 
+/* One press is one click, for everybody and for every button in the casino. A
+   browser clicks a button over and over while Enter is held on it, so the
+   repeats are stopped here before any button sees them. Some keyboards do not
+   mark their repeats, so a key also counts as held until it is let go. */
+var keysDown = {};
+function isPressKey(ev){ return ev.key === " " || ev.key === "Spacebar" || ev.key === "Enter"; }
+document.addEventListener("keydown", function(ev){
+  if(!isPressKey(ev)) return;
+  var held = ev.repeat || keysDown[ev.code || ev.key];
+  keysDown[ev.code || ev.key] = true;
+  if(!held || typeof window.__neonCasinoIsOpen !== "function" || !window.__neonCasinoIsOpen()) return;
+  if(/^(INPUT|TEXTAREA|SELECT)$/.test((ev.target && ev.target.tagName) || "")) return;
+  ev.preventDefault();
+  ev.stopImmediatePropagation();
+}, true);
+document.addEventListener("keyup", function(ev){
+  if(!isPressKey(ev)) return;
+  delete keysDown[ev.code || ev.key];
+  /* the coin has had its click already; Firefox would add another here */
+  if(ev.target === $coin && ev.key !== "Enter") ev.preventDefault();
+}, true);
+window.addEventListener("blur", function(){ keysDown = {}; });
+
 /* Space / Enter anywhere on the page, so keyboard players can mash too.
    Guarded so it does not fire while typing in a text field. */
-function isOwner(){
-  try{ return window.__idkggChatBridge.state().rank === "owner"; }catch(e){ return false; }
-}
 document.addEventListener("keydown", function(ev){
   var _p = document.getElementById("gameClicker");
   if(!_p || !_p.classList.contains("on")) return;
@@ -17490,10 +17862,7 @@ document.addEventListener("keydown", function(ev){
   var btn = ev.target && ev.target.closest ? ev.target.closest("button,a,[role=button]") : null;
   if(btn && btn !== $coin && !btn.classList.contains("tab")) return;
   if(ev.key === " " || ev.key === "Spacebar" || ev.key === "Enter"){
-    /* Always cancel the key, repeats included: a focused coin is otherwise
-       clicked by the browser itself for as long as Enter is held. */
     ev.preventDefault();
-    if(ev.repeat && !isOwner()) return;
     doClick();
   }
 });
@@ -17699,6 +18068,51 @@ window.__idkggClicker = {
      ══════════════════════════════════════════════════════════════════════════ -->
 <script id="idk-ulog-data" type="application/json">
 [
+  {
+    "version": "v42",
+    "date": "2026-12-22",
+    "dateLabel": "22 Dec 2026",
+    "groups": [
+      {
+        "name": "Saving",
+        "icon": "\ud83d\udcbe",
+        "color": "#39e58c",
+        "items": [
+          {
+            "id": "v42-01",
+            "icon": "\u2601\ufe0f",
+            "color": "#39e58c",
+            "title": "Your progress is saved online",
+            "tag": "New",
+            "body": "Your money, shop items, clicker upgrades, favourites and settings are now saved on the server, so they are there when you come back. Progress inside the other games is still kept by each game."
+          },
+          {
+            "id": "v42-02",
+            "icon": "\ud83d\udd11",
+            "color": "#8ff0b8",
+            "title": "Save codes",
+            "tag": "New",
+            "body": "Open <b>Settings</b>, then <b>Save Code</b>, and write yours down. It brings everything to another computer, or back after your browser is cleared. You get what you have now, so it cannot undo a lost bet. Keep it secret."
+          }
+        ]
+      },
+      {
+        "name": "Neon Casino",
+        "icon": "\ud83c\udfb0",
+        "color": "#ff7ad9",
+        "items": [
+          {
+            "id": "v42-03",
+            "icon": "\u2328\ufe0f",
+            "color": "#ff7ad9",
+            "title": "One press, one click",
+            "tag": "Fixed",
+            "body": "Holding <code>Space</code> or <code>Enter</code> no longer clicks the coin or any other casino button over and over."
+          }
+        ]
+      }
+    ]
+  },
   {
     "version": "v41",
     "date": "2026-12-22",

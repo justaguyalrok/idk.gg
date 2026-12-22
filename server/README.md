@@ -2,6 +2,7 @@
 
 This small server makes bans and kicks real. It decides who may connect, checks every rank itself, and carries the chat,
 the online list and private messages. A banned player has nothing to connect to, and nobody can fake an owner command.
+It also keeps every player's money, items and settings, so they are there when the player comes back.
 
 It runs at **https://idkgg-server.idkgg.workers.dev**, and the site finds it through `IDK_SERVER` in `index.html`. Open that
 address wherever people play: it should say *The IDK.GG server is running.* Where a filter blocks it, the games still work
@@ -19,8 +20,8 @@ It runs on [Cloudflare Workers](https://workers.cloudflare.com). The free plan i
 npx wrangler deploy
 ```
 
-Bans, ranks and chat are kept when a new version goes up. It takes over within five minutes, and players reconnect by
-themselves in a second or two. To try a change out first, add `--name idkgg-trial`, which makes a
+Bans, ranks, chat and everybody's progress are kept when a new version goes up. It takes over within five minutes, and
+players reconnect by themselves in a second or two. To try a change out first, add `--name idkgg-trial`, which makes a
 separate server with nothing in it. Delete that one when you are done with it.
 
 On another Cloudflare account the address will be different, so put the new one in `index.html`, starting with `wss://`.
@@ -37,6 +38,23 @@ On another Cloudflare account the address will be different, so put the new one 
 - **Forgotten your owner code?** On Cloudflare, open the worker's Settings, then Variables and Secrets, and add a secret
   called `OWNER_CODE`. That code will always work. Then use `/setownercode` to choose a new one.
 
+## Saved progress
+
+A player's things are sent here every 20 seconds while they change, at every bet, and when they close the page. In the
+same browser they come back by themselves. On another computer, or after the browser is cleared, the player needs their
+**save code**, found under Settings. It cannot be looked up here, because only a scrambled copy is kept. A lost one is
+replaced with *Make a new code* on any browser that is still signed in. Anyone who has a code *is* that player, rank
+included, so staff should guard theirs.
+
+**A code cannot bring back lost money.** It signs a browser in to the one balance the player has at that moment. The
+casino does not deal until the server has the stake, a browser that is behind has to take the newer balance before it
+may save, and *Import Data* leaves money and items alone. So once a player has been on the server, the casino takes no
+bets while the server cannot be reached.
+
+Only the site's own things are saved: money, casino, cookie clicker, shop, name, picture, favourites, settings and the
+list of private conversations. Each game keeps its own progress, which this server cannot reach. The money is still
+counted by the player's browser, so somebody who knows how to change the page itself can still cheat.
+
 ## What a ban does
 
 | They try to | What happens |
@@ -44,25 +62,30 @@ On another Cloudflare account the address will be different, so put the new one 
 | Refresh, or come back later | Still banned |
 | Clear the browser, use a private window or another browser | Kept out as a "new player on that network" |
 | Use another network | Still banned, and new players on that network are kept out too |
+| Use their save code somewhere else | Still banned |
 | Clear the browser *and* use another network | They get in as somebody new, so ban them again |
 
-Keeping new players out also turns away anyone else who is new on the same network, such as at the same school. People who
-have been before are not affected. It lasts as long as the ban, up to a week, and can be switched off under BANS & MUTES.
-For the server's first month, that includes people who had only been before the server existed.
+Keeping new players out also turns away anyone else who is new on the same network, such as at the same school. People
+who have been before are not affected, and a save code lets them in on a new browser. It lasts as long as the ban, up to
+a week, and can be switched off under BANS & MUTES. For the server's first month, that includes people who had only been
+before the server existed.
 
 A game's own web address can still be opened directly, and somebody who blocks the server on their own computer can open
 games but not chat. No server can prevent that.
 
 ## What it stores
 
-Names, ranks, bans, the last 100 chat messages, the last 100 messages of each private conversation (for up to 30 days) and
-the last 100 staff actions. Internet addresses are never stored, only a scrambled code that recognises the same network.
+Names, ranks, bans, the last 100 chat messages, the last 100 messages of each private conversation (for up to 30 days)
+and the last 100 staff actions. Also each player's saved progress, until they have been away for 400 days. Internet
+addresses are never stored, only a scrambled code that recognises the same network.
 
 ## What the free plan allows
 
 One server running all day uses about 85% of a day's free running time, so do not leave a second one in use on the same
-account. The rest has plenty of room: opening the site reads about 120 of the 5 million database rows allowed each day. If a
-limit is ever reached, the games still open, but chat and the server's bans stop until midnight UTC.
+account. The rest has plenty of room: opening the site reads about 120 of the 5 million database rows allowed each day.
+Progress is held in memory and written about once a minute per player, and that stops for the day at 60,000 of the
+100,000 rows the plan lets it write, so that bans always work. If a limit is ever reached, the games still open, but
+chat, the casino and the server's bans stop until midnight UTC.
 
 ## Checking a change
 

@@ -3,7 +3,8 @@
  * Decides who may be on the site. It keeps the ban list, checks every rank
  * itself, and carries chat, presence and private messages between players. A
  * banned player therefore has nothing to connect to, and nobody can fake an
- * owner command from their own browser.
+ * owner command from their own browser. It also keeps a copy of every player's
+ * money, items and settings, so they are there when the player comes back.
  *
  * Runs on Cloudflare Workers (the free plan is enough). One Durable Object
  * holds everything. README.md in this folder says how to put it online.
@@ -44,6 +45,14 @@ const DEV_CAN = [...GRANTABLE, 'image'];
 const LIMIT_OF = { ban: 'ban', 'chat-ban': 'chat-ban', mute: 'mute', 'chat-mute': 'mute', image: 'image' };
 const EFFECTS = ['small', 'upside', 'spoiler', 'rainbow', 'matrix', 'big', 'shout'];
 
+/* What a page may keep here. The list stops anyone using the server as free storage for other things. */
+const SAVED = ['idkgg_wallet_v1', 'idkgg_clicker_v1', 'idkgg_shop_v1', 'idkgg_pfp_cosmetics_v1', 'neon_casino_save_v1',
+  'idkgg_cosrank_v1', 'idkgg_username_v1', 'idkgg_pfp_v1', 'orion_favs', 'orion_theme_hue', 'orion_chat_volume',
+  'orion_notif_disabled', 'orion_disguise_img', 'idkgg_dm_threads_v1', 'idkgg_dm_unread_v1', 'idkgg_ulog_seen_v1', 'idkgg_ulog_dismissed_v1'];
+const SAVE_MAX = 300e3;            // the most one player may keep, in characters
+const SAVES_A_DAY = 60e3;          // the free plan allows 100,000 writes a day, and a ban must never be the one to go without
+const BROWSERS_MAX = 10;           // how many browsers one save code works in at once
+
 const DEVICE_ID = /^idkgg-[a-z0-9]{1,13}-[a-z0-9]{1,13}$/;
 const IMAGE = /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/;
 
@@ -70,6 +79,8 @@ export class Hub extends DurableObject {
     this.peers = new Set();       // one entry per open tab
     this.kicks = new Map();       // player id -> when they may come back
     this.buckets = new Map();     // how fast each player or network is going
+    this.unsaved = new Map();     // what players have sent to keep that is not in the database yet
+    this.saves = { day: 0, n: 0 };   // how many of those have been written today
     this.shows = new Map();       // the last money and colours each online player showed
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT);
@@ -84,6 +95,10 @@ export class Hub extends DurableObject {
       CREATE INDEX IF NOT EXISTS limit_nets_net ON limit_nets (net);
       CREATE TABLE IF NOT EXISTS messages (seq INTEGER PRIMARY KEY AUTOINCREMENT, ch TEXT, id TEXT, at INTEGER, body TEXT);
       CREATE INDEX IF NOT EXISTS messages_ch ON messages (ch, seq);
+      CREATE TABLE IF NOT EXISTS saves (device TEXT PRIMARY KEY, rev INTEGER, tag TEXT, body TEXT);
+      CREATE TABLE IF NOT EXISTS save_codes (device TEXT PRIMARY KEY, code TEXT UNIQUE);
+      CREATE TABLE IF NOT EXISTS tokens (token TEXT PRIMARY KEY, device TEXT, at INTEGER);
+      CREATE INDEX IF NOT EXISTS tokens_device ON tokens (device);
     `);
     this.salt = this.load('salt');
     if (!this.salt) this.save('salt', this.salt = randomText(32));
@@ -159,6 +174,7 @@ export class Hub extends DurableObject {
     if (!this.peers.delete(peer)) return;
     try { peer.socket.close(1000); } catch {}
     this.offline(peer);
+    if (!this.tabs(peer.id).length) this.writeSave(peer.id);
     if (!this.peers.size && this.timer) { clearInterval(this.timer); this.timer = null; }
   }
   offline(peer) {
@@ -177,6 +193,7 @@ export class Hub extends DurableObject {
   sweep() {
     const now = Date.now();
     for (const p of [...this.peers]) if (now - p.seen > 90e3) this.leave(p);
+    for (const [id, s] of this.unsaved) if (now - s.since > 45e3) this.writeSave(id);
     for (const [k, b] of this.buckets) if (now - b.at > 30 * MIN) this.buckets.delete(k);
     for (const [k, until] of this.kicks) if (until < now) this.kicks.delete(k);
     if (now - this.pruned < 360 * MIN) return;
@@ -184,16 +201,17 @@ export class Hub extends DurableObject {
     this.sql.exec('DELETE FROM limits WHERE until<?', now - DAY);
     this.sql.exec('DELETE FROM limit_nets WHERE limit_id NOT IN (SELECT id FROM limits)');
     this.sql.exec('DELETE FROM messages WHERE at<?', now - 30 * DAY);
-    this.sql.exec(`DELETE FROM devices WHERE last<? AND rank='' AND id NOT IN (SELECT device FROM limits)`, now - 120 * DAY);
+    this.sql.exec(`DELETE FROM devices WHERE last<? AND rank='' AND id NOT IN (SELECT device FROM limits)`, now - 400 * DAY);
+    for (const t of ['saves', 'save_codes', 'tokens']) this.sql.exec(`DELETE FROM ${t} WHERE device NOT IN (SELECT id FROM devices)`);
     this.sql.exec('DELETE FROM device_nets WHERE at<? OR device NOT IN (SELECT id FROM devices)', now - 60 * DAY);
   }
 
   async receive(peer, raw) {
-    if (!this.peers.has(peer) || typeof raw !== 'string' || raw.length > 60000) return;
+    if (!this.peers.has(peer) || typeof raw !== 'string' || raw.length > SAVE_MAX * 1.2) return;
     peer.seen = Date.now();
     let m;
     try { m = JSON.parse(raw); } catch { return; }
-    if (!m || typeof m !== 'object') return;
+    if (!m || typeof m !== 'object' || (raw.length > 60000 && m.t !== 'save')) return;
     if (m.t === 'ping') return this.send(peer, { t: 'pong' });
     let out;
     try {
@@ -220,6 +238,10 @@ export class Hub extends DurableObject {
       case 'bans': return this.listLimits(peer);
       case 'recent': return this.listRecent(peer);
       case 'lift': return this.lift(peer, Number(m.id));
+      case 'load': return this.loadSave(peer);
+      case 'save': return this.putSave(peer, m);
+      case 'savecode': return this.newSaveCode(peer);
+      case 'login': return this.login(peer, m.code);
       case 'lock': return this.setLock(peer, Number(m.id), !!m.on);
     }
     throw new Refused('Unknown request.');
@@ -238,12 +260,19 @@ export class Hub extends DurableObject {
   async hello(peer, m) {
     if (peer.id) throw new Refused('Already signed in.');
     const now = Date.now();
-    let d = m.token ? this.row('SELECT * FROM devices WHERE token=?', await sha256(String(m.token))) : null;
-    let token = '';
+    let hash = m.token ? await sha256(String(m.token)) : '';
+    let d = hash && (this.row('SELECT * FROM devices WHERE token=?', hash)
+      || this.row('SELECT d.* FROM tokens t JOIN devices d ON d.id=t.device WHERE t.token=?', hash));
+    let token = '', mine = false;
+    if (!d && m.code) {
+      // Somebody who has been before, on a browser that has not.
+      const id = await this.ownerOfSaveCode(peer, m.code);
+      if (id) { ({ token, hash } = await this.addBrowser(id)); d = this.row('SELECT * FROM devices WHERE id=?', id); mine = true; }
+    }
     if (!d) {
       // Made first: from here on nothing waits, so a ban cannot land between the checks.
       token = randomText(32);
-      const hash = await sha256(token);
+      hash = await sha256(token);
       const free = DEVICE_ID.test(m.id) && !this.row('SELECT 1 FROM devices WHERE id=?', m.id);
       /* At first everybody is new to the server, and one ban would shut out a whole
          school. So for a while a page is believed when it says it had an id before
@@ -281,8 +310,80 @@ export class Hub extends DurableObject {
     if (this.tabs(d.id).length >= 10) throw new Refused('IDK.GG is open in too many tabs.');
 
     this.sql.exec('UPDATE devices SET last=? WHERE id=?', now, d.id);
-    Object.assign(peer, { id: d.id, name: d.name, rank: d.rank, limits: this.limitsOf(d.id) });
-    return { id: d.id, token, rank: this.shown(d.rank), limits: this.left(peer) };
+    Object.assign(peer, { id: d.id, name: d.name, rank: d.rank, limits: this.limitsOf(d.id), token: hash });
+    const { rev, tag } = this.saveOf(d.id);
+    return { id: d.id, token, mine, rank: this.shown(d.rank), limits: this.left(peer), rev, tag };
+  }
+
+  /* ── what players keep here ──
+     Each player has one copy, with a number that goes up by one with every save. A page says which number it
+     last saw. If another of the player's browsers has saved since, it has to look before it may save, so an old
+     page can never put back money that has been lost. Each save also carries a tag of the page's own, so a page
+     that never heard back can tell if it arrived.
+     Every bet is a save, which is far more than the free plan lets the database write. So they are held here
+     and written about once a minute, and when the player leaves. */
+  saveOf(id) {
+    return this.unsaved.get(id) || this.row('SELECT rev, tag, body FROM saves WHERE device=?', id) || { rev: 0, tag: '', body: '{}' };
+  }
+  loadSave(peer) {
+    if (!this.allow('load:' + peer.id, 10, 5e3)) throw new Refused('Slow down a little.');
+    const { rev, tag, body } = this.saveOf(peer.id);
+    return { rev, tag, data: JSON.parse(body) };
+  }
+  putSave(peer, m) {
+    if (!this.allow('save:' + peer.id, 30, 400)) throw new Refused('Slow down a little.');
+    const old = this.saveOf(peer.id);
+    if (m.rev !== old.rev || m.was !== old.tag) return { stale: true };
+    const all = JSON.parse(old.body), set = m.set && typeof m.set === 'object' ? m.set : {};
+    for (const k of SAVED) if (Object.hasOwn(set, k)) { if (typeof set[k] === 'string') all[k] = set[k]; else delete all[k]; }
+    const body = JSON.stringify(all);
+    if (body.length > SAVE_MAX) throw new Refused('That is too much to save.', 'size');
+    this.unsaved.set(peer.id, { rev: old.rev + 1, tag: String(m.tag || '').slice(0, 20), body, since: old.since || Date.now() });
+    if (this.unsaved.size > 200) for (const id of [...this.unsaved.keys()]) this.writeSave(id);   // it has to fit in memory
+    return { rev: old.rev + 1 };
+  }
+  writeSave(id) {
+    const s = this.unsaved.get(id), day = Math.floor(Date.now() / DAY);
+    if (!s) return;
+    if (this.saves.day !== day) this.saves = { day, n: 0 };
+    if (++this.saves.n > SAVES_A_DAY) return;                  // kept in memory until tomorrow
+    try {
+      this.sql.exec('INSERT INTO saves VALUES (?,?,?,?) ON CONFLICT(device) DO UPDATE SET rev=excluded.rev, tag=excluded.tag, body=excluded.body', id, s.rev, s.tag, s.body);
+      this.unsaved.delete(id);
+    } catch (e) { console.error(e); }                          // also kept, and tried again
+  }
+  /* A save code brings a player back on another browser. Only its fingerprint is kept, so nobody can read
+     it from here. Making a new one stops the old one and signs out every browser but this one. */
+  async newSaveCode(peer) {
+    if (!this.allow('savecode:' + peer.id, 5, MIN)) throw new Refused('Slow down a little.');
+    const code = randomText(12, CODE_LETTERS);
+    const print = await this.secret('save:' + code);
+    this.sql.exec('INSERT INTO save_codes VALUES (?,?) ON CONFLICT(device) DO UPDATE SET code=excluded.code', peer.id, print);
+    this.sql.exec('UPDATE devices SET token=? WHERE id=?', peer.token, peer.id);
+    this.sql.exec('DELETE FROM tokens WHERE device=?', peer.id);
+    for (const p of this.tabs(peer.id)) if (p.token !== peer.token) this.leave(p);
+    return { code: code.match(/.{4}/g).join('-') };
+  }
+  async ownerOfSaveCode(peer, typed) {
+    const code = String(typed || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length !== 12) return '';
+    const key = 'savecodes:' + peer.net;
+    if (!this.allow(key, 40, 10e3)) throw new Refused('Too many wrong codes. Try again later.');
+    const r = this.row('SELECT device FROM save_codes WHERE code=?', await this.secret('save:' + code));
+    if (r) this.buckets.get(key).n += 1;                       // only wrong ones count, as a whole school may share one network
+    return r && this.row('SELECT 1 FROM devices WHERE id=?', r.device) ? r.device : '';
+  }
+  async addBrowser(id) {
+    const token = randomText(32), hash = await sha256(token);
+    this.sql.exec('INSERT INTO tokens VALUES (?,?,?)', hash, id, Date.now());
+    this.sql.exec('DELETE FROM tokens WHERE device=? AND token NOT IN (SELECT token FROM tokens WHERE device=? ORDER BY at DESC, rowid DESC LIMIT ?)', id, id, BROWSERS_MAX);
+    return { token, hash };
+  }
+  async login(peer, code) {
+    const id = await this.ownerOfSaveCode(peer, code);
+    if (!id) throw new Refused('That save code is not valid.');
+    if (id === peer.id) throw new Refused('That is your own code, so you have everything already.');
+    return { token: (await this.addBrowser(id)).token };
   }
 
   me(peer, m) {
@@ -668,11 +769,12 @@ export class Hub extends DurableObject {
 /* ── text and codes ── */
 const hex = buffer => [...new Uint8Array(buffer)].map(b => b.toString(16).padStart(2, '0')).join('');
 async function sha256(text) { return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))); }
-function randomText(n) {
-  const letters = 'abcdefghijklmnopqrstuvwxyz0123456789';
-  // 252 is the largest multiple of 36 below 256, so every letter is equally likely.
+const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // none that look alike
+function randomText(n, letters = 'abcdefghijklmnopqrstuvwxyz0123456789') {
+  // Bytes past the last whole multiple are skipped, so every letter is equally likely.
+  const fair = 256 - 256 % letters.length;
   let out = '';
-  while (out.length < n) for (const b of crypto.getRandomValues(new Uint8Array(n * 2))) if (b < 252 && out.length < n) out += letters[b % 36];
+  while (out.length < n) for (const b of crypto.getRandomValues(new Uint8Array(n * 2))) if (b < fair && out.length < n) out += letters[b % letters.length];
   return out;
 }
 async function codeDigest(code) {

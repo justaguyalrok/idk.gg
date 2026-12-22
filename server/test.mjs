@@ -52,7 +52,7 @@ function connect(address, hello = {}) {
     });
     socket.on('open', async () => {
       const r = await c.ask('hello', hello);
-      Object.assign(c, { id: r.id, rank: r.rank, token: r.token || hello.token });
+      Object.assign(c, { id: r.id, rank: r.rank, token: r.token || hello.token, saved: [r.rev, r.tag] });
       done(c);
     });
   });
@@ -216,6 +216,41 @@ const crook = await connect('192.0.2.99');
 let guesses = 0;
 for (let i = 0; i < 40; i++) if ((await crook.ask('code', { code: 'guess' + i })).error === 'That code is not valid.') guesses++;
 is('guessing codes is cut short', guesses, 25);
+
+/* Saved progress */
+const WALLET = 'idkgg_wallet_v1', rich = '{"t":5,"balance":123456}';
+const eve = await player('192.0.2.60', 'Eve');
+is('nothing is saved at first', (await eve.ask('load')).rev, 0);
+is('progress is saved', (await eve.ask('save', { rev: 0, was: '', tag: 'one', set: { [WALLET]: rich, orion_favs: '[1,2]', something_else: 'x' } })).rev, 1);
+const eve2 = await connect('192.0.2.60', { token: eve.token });
+is('which the greeting shows', eve2.saved, [1, 'one']);
+is('and is there on coming back', (await eve2.ask('load')).data, { [WALLET]: rich, orion_favs: '[1,2]' });
+is('one thing can be changed or dropped', (await eve2.ask('save', { rev: 1, was: 'one', tag: 'two', set: { orion_favs: null, orion_theme_hue: '90' } })).rev, 2);
+is('a page that is behind may not put its old money back', (await eve.ask('save', { rev: 1, was: 'one', tag: 'old', set: { [WALLET]: '{"t":9,"balance":999999}' } })).stale, true);
+is('nor one that only guesses the number', (await eve.ask('save', { rev: 2, was: 'old', tag: 'old', set: { [WALLET]: '{}' } })).stale, true);
+is('the rest stays', (await eve2.ask('load')).data, { [WALLET]: rich, orion_theme_hue: '90' });
+is('there is a limit', (await eve2.ask('save', { rev: 2, was: 'two', tag: 'big', set: { orion_disguise_img: 'x'.repeat(305000) } })).ok, false);
+is('nobody else sees it', (await amy.ask('load')).data, {});
+eve.leave(); eve2.leave(); await pause();
+const eve4 = await connect('192.0.2.60', { token: eve.token });
+is('kept after everybody has left', [eve4.saved, (await eve4.ask('load')).data[WALLET]], [[2, 'two'], rich]);
+const { code: key } = await eve4.ask('savecode');
+is('a save code', /^([A-HJKMNP-Z2-9]{4}-){2}[A-HJKMNP-Z2-9]{4}$/.test(key), true);
+const lab = await player('192.0.2.61', 'Newcomer');
+is('a wrong save code', (await lab.ask('login', { code: 'AAAA-BBBB-CCCC' })).ok, false);
+const pass = await lab.ask('login', { code: key.toLowerCase().replace(/-/g, ' ') });
+const eve3 = await connect('192.0.2.61', { token: pass.token });
+is('the code brings them back on another computer', [eve3.id === eve.id, (await eve3.ask('load')).data[WALLET]], [true, rich]);
+is('the first browser still works', (await connect('192.0.2.60', { token: eve.token })).id, eve.id);
+const { code: key2 } = await eve3.ask('savecode');
+await pause();
+is('a new code signs the others out', [eve4.closed > 0, (await connect('192.0.2.60', { token: eve.token })).id === eve.id, (await connect('192.0.2.61', { token: pass.token })).id === eve.id], [true, false, true]);
+is('and stops the old one', [(await lab.ask('login', { code: key })).ok, (await lab.ask('login', { code: key2 })).ok], [false, true]);
+const thug = await player('192.0.2.61', 'Thug'), thugCode = (await thug.ask('savecode')).code;
+await owner.act('ban', thug);
+is('a save code opens the door to somebody who has been before', (await connect('192.0.2.61', { code: key2 })).id, eve.id);
+is('but not to the banned', (await connect('192.0.2.61', { code: thugCode })).block.kind, 'ban');
+is('nor does a made-up one', (await connect('192.0.2.61', { code: 'AAAA-BBBB-CCCC' })).block.badCode, true);
 
 /* Floods and rubbish */
 const loud = await player('192.0.2.14', 'Loud');
