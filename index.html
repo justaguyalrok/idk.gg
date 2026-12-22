@@ -2414,8 +2414,6 @@ button.chat-side-main:focus-visible{outline:2px solid var(--pulsar);outline-offs
 .dm-rail-team:hover,.dm-rail-team.active{background:rgba(255,214,107,.24);box-shadow:0 0 14px rgba(255,214,107,.4);}
 .dm-rail-team:focus-visible{outline:2px solid #ffd66b;outline-offset:1px;}
 .chat-toast-team{border-color:rgba(255,214,107,.5);}
-.dm-told{flex:0 0 auto;margin:0;padding:.28rem .55rem;color:rgba(159,228,255,.75);font:600 .66rem 'Rajdhani',sans-serif;
-  border-bottom:1px solid rgba(90,200,255,.12);}
 .chat-toast-dm{border-color:rgba(90,200,255,.4);}
 .chat-toast-dm .chat-toast-name{color:#9fe4ff;font-weight:700;}
 /* Narrow chat: shrink the sidebar first, then drop it entirely, so the feed
@@ -5330,7 +5328,7 @@ function openTabCloak(){showPopup('TAB CLOAK',
     +`<button class="preset-btn" onclick="applyPreset('Khan Academy','https://cdn.kastatic.org/images/favicon.ico')"><img src="https://cdn.kastatic.org/images/favicon.ico" onerror="this.style.display='none'">Khan Academy</button>`
   +`</div>`);}
 function showContact(){showPopup('CONTACT',`<p>Email: <a href="mailto:justaguy@gmail.com">justaguy@gmail.com</a></p>`);}
-function loadPrivacy(){showPopup('PRIVACY POLICY',`<h2>PRIVACY POLICY</h2><p>Last updated December 22, 2026</p><p>This Privacy Notice for IDK.GG describes how and why we might process your personal information.</p><h3>KEY POINTS</h3><p><strong>Personal data:</strong> Processed based on your interactions.</p><p><strong>Chat:</strong> The IDK.GG server, which runs on Cloudflare, keeps your name, rank and any ban, the last 100 chat messages, and the last 100 messages of each DM conversation, for up to 30 days. The owners of this site can read DMs. It does not keep your internet address, only a scrambled code that recognises the same network.</p><p><strong>Your things:</strong> So that they are there when you come back, the server also keeps your money, items, progress in the casino and cookie clicker, name, profile picture, favourites, settings and the list of people you have messaged. They are deleted if you stay away for 400 days.</p><p><strong>Sensitive data:</strong> Not collected.</p><p><strong>Third parties:</strong> Not collected.</p><p>Questions? Email <a href="mailto:justaguy@gmail.com">justaguy@gmail.com</a></p>`);}
+function loadPrivacy(){showPopup('PRIVACY POLICY',`<h2>PRIVACY POLICY</h2><p>Last updated December 22, 2026</p><p>This Privacy Notice for IDK.GG describes how and why we might process your personal information.</p><h3>KEY POINTS</h3><p><strong>Personal data:</strong> Processed based on your interactions.</p><p><strong>Chat:</strong> The IDK.GG server, which runs on Cloudflare, keeps your name, rank and any ban, the last 100 chat messages, and the last 100 messages of each DM conversation, for up to 30 days. It does not keep your internet address, only a scrambled code that recognises the same network.</p><p><strong>Direct messages:</strong> DMs are not private. The owners of this site can read them.</p><p><strong>Your things:</strong> So that they are there when you come back, the server also keeps your money, items, progress in the casino and cookie clicker, name, profile picture, favourites, settings and the list of people you have messaged. They are deleted if you stay away for 400 days.</p><p><strong>Sensitive data:</strong> Not collected.</p><p><strong>Third parties:</strong> Not collected.</p><p>Questions? Email <a href="mailto:justaguy@gmail.com">justaguy@gmail.com</a></p>`);}
 
 let _statsCache=null;
 async function getAllStats(){
@@ -8010,7 +8008,7 @@ function clearDisguiseImg(){
             + `<div class="chat-message-body"><span class="chat-message-name">${escapeHtml(mine ? 'You' : message.name)}</span>`
             + rankBadgeHtml(message.rank) + cosBadgeHtml(message) + stamp + txt + img + `</div></div>`;
         }).join('')
-      : '<p class="dm-empty">No messages yet. Say hello.</p>';
+      : '';
     feed.innerHTML = rows
       + (dmSystemNotice ? `<p class="chat-system">${escapeHtml(dmSystemNotice)}</p>` : '');
     dmScrollBottom();
@@ -8480,8 +8478,8 @@ function clearDisguiseImg(){
   }
 
   /* ══ READING DMS ══
-     For owners only: the server refuses everybody else. The line at the top of
-     every DM and the privacy policy both tell players about it. */
+     For owners only: the server refuses everybody else. The privacy policy tells
+     players about it. */
   let dmWatch = null;                  // the conversation being read: {ch, who, list}
   const watchNames = function(who){ return who.map(function(w){ return `<b>${escapeHtml(w.name)}</b>${rankBadgeHtml(w.rank)}`; }).join(' &amp; '); };
   function watchFailed(e){
@@ -9228,7 +9226,6 @@ function clearDisguiseImg(){
           +`<div class="dm-head-who" id="dmHeaderName"></div>`
           +`<span class="dm-head-status" id="dmHeaderStatus"></span>`
         +`</div>`
-        +`${server ? '<p class="dm-told">Owners of this site can read messages sent here.</p>' : ''}`
         +`<div id="dmFeed" aria-live="polite"></div>`
         +`<div id="dmAttachError" hidden></div>`
         +`<div id="dmAttachPreview" hidden>`
