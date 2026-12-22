@@ -16953,8 +16953,10 @@ if($coin){
 
 /* Space / Enter anywhere on the page, so keyboard players can mash too.
    Guarded so it does not fire while typing in a text field. */
+function isOwner(){
+  try{ return window.__idkggChatBridge.state().rank === "owner"; }catch(e){ return false; }
+}
 document.addEventListener("keydown", function(ev){
-  if(ev.repeat) return;
   var _p = document.getElementById("gameClicker");
   if(!_p || !_p.classList.contains("on")) return;
   /* the panel stays marked "on" after the casino closes, which made Space and
@@ -16966,7 +16968,10 @@ document.addEventListener("keydown", function(ev){
   var btn = ev.target && ev.target.closest ? ev.target.closest("button,a,[role=button]") : null;
   if(btn && btn !== $coin && !btn.classList.contains("tab")) return;
   if(ev.key === " " || ev.key === "Spacebar" || ev.key === "Enter"){
+    /* Always cancel the key, repeats included: a focused coin is otherwise
+       clicked by the browser itself for as long as Enter is held. */
     ev.preventDefault();
+    if(ev.repeat && !isOwner()) return;
     doClick();
   }
 });
@@ -17172,6 +17177,28 @@ window.__idkggClicker = {
      ══════════════════════════════════════════════════════════════════════════ -->
 <script id="idk-ulog-data" type="application/json">
 [
+  {
+    "version": "v40",
+    "date": "2026-12-22",
+    "dateLabel": "22 Dec 2026",
+    "groups": [
+      {
+        "name": "Casino & clicker",
+        "icon": "\ud83c\udfb0",
+        "color": "#ffd66b",
+        "items": [
+          {
+            "id": "v40-01",
+            "icon": "\ud83c\udf6a",
+            "color": "#ffb13d",
+            "title": "One press, one click",
+            "tag": "Fixed",
+            "body": "Holding <b>Enter</b> on the coin no longer pours out money. Each press counts once."
+          }
+        ]
+      }
+    ]
+  },
   {
     "version": "v39",
     "date": "2026-12-22",
