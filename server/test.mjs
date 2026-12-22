@@ -4,11 +4,21 @@ import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { WebSocket } from 'ws';
 import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
+import { createServer } from 'node:http';
 
 const here = dirname(fileURLToPath(import.meta.url));
+// Stands in for the live site, which the server looks at to learn the newest version.
+const site = { text: 'nothing here', changed: 0, down: false };
+const web = createServer((q, r) => {
+  if (site.down) r.statusCode = 500;
+  if (site.changed) r.setHeader('last-modified', new Date(site.changed).toUTCString());
+  r.end(site.text);
+}).listen(0, '127.0.0.1');
+await new Promise(r => web.once('listening', r));
 const mf = new Miniflare(convertV4MiniflareOptions({
   modules: true, rootPath: here, modulesRoot: here, scriptPath: `${here}/worker.js`, compatibilityDate: '2026-12-01',
-  durableObjects: { HUB: { className: 'Hub', useSQLite: true } }, bindings: { OWNER_CODE: 'owner-test-code' },
+  durableObjects: { HUB: { className: 'Hub', useSQLite: true } }, 
+  bindings: { OWNER_CODE: 'owner-test-code', SITE: `http://127.0.0.1:${web.address().port}/`, LOOK_EVERY: '1' },
 }));
 const { port } = await mf.ready;
 
@@ -50,6 +60,7 @@ function connect(address, hello = {}) {
       if (m.i) return waiting.get(m.i)(m);
       c.heard.push(m);
       if (m.t === 'block') { c.block = m; done(c); }
+      if (m.t === 'old') { c.old = true; done(c); }
     });
     socket.on('open', async () => {
       const r = await c.ask('hello', hello);
@@ -300,6 +311,29 @@ is('spam is slowed down', sent >= 6 && sent <= 8, true);
 for (const junk of ['{', '[]', 'null', '{"t":"constructor"}', '{"i":9,"t":"pub","ch":"nope"}', 'x'.repeat(70000)]) amy.raw(junk);
 is('rubbish does no harm', (await amy.ask('sub', { ch: ANNOUNCE })).ok, true);
 
+/* Old copies of the site */
+const page = n => `<!DOCTYPE html><title>IDK.gg</title><meta name="idkgg-page" content="${n}">` + 'x'.repeat(300000);
+// Each visit makes the server look at the site again. `out` says who is refused after it has.
+const look = async () => { (await connect('192.0.2.70')).leave(); await pause(250); };
+const out = async (...versions) => { const r = []; for (const v of versions) { const c = await connect('192.0.2.71', v === null ? {} : { page: v }); r.push(!!c.old); c.leave(); } return r; };
+is('no number anywhere: everybody may come', await out(null, 1), [false, false]);
+const still = await connect('192.0.2.72'), now5 = await connect('192.0.2.73', { page: 5 });
+site.text = page(5); site.changed = Date.now(); await look();
+is('a new version has a while to reach everybody', [await out(null, 5), !!still.old], [[false, false], false]);
+site.changed = Date.now() - 13 * MIN; await look();
+is('then older copies are refused', await out(null, 4, 5, 6, 'x'), [true, true, false, false, true]);
+is('and turned out if they were in', [!!still.old, still.closed > 0, !!now5.old, now5.closed], [true, true, false, 0]);
+is('an old copy is told nothing', [still.heard.filter(h => h.t !== 'old').length, (await still.ask('hist', { ch: CHAT })).ok], [0, false]);
+site.down = true; site.text = page(9); await look();
+is('a site that is down changes nothing', await out(4, 5), [true, false]);
+site.down = false; site.text = 'Welcome to the school wifi'; await look();
+is('nor does some other page', await out(4, 5), [true, false]);
+site.text = page(3); site.changed = Date.now(); await look();
+is('going back a version counts at once', await out(2, 3), [true, false]);
+site.text = '<title>IDK.gg</title>'; await look();
+is('even to one with no number', await out(null), [false]);
+
 console.log(`${passed} passed, ${failed} failed`);
 await mf.dispose();
+web.close();
 process.exit(failed ? 1 : 0);

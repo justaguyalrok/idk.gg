@@ -59,6 +59,12 @@ const BROWSERS_MAX = 10;           // how many browsers one save code works in a
 const DEVICE_ID = /^idkgg-[a-z0-9]{1,13}-[a-z0-9]{1,13}$/;
 const IMAGE = /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/;
 
+/* Only the newest copy of the site may connect. The site's number is in the first lines of index.html, and this server
+   reads it from there. Browsers may keep a page for ten minutes, so a new number counts from twelve minutes on. */
+const SITE = 'https://justaguyalrok.github.io/idk.gg/';
+const PAGE_NUMBER = /<meta name="idkgg-page" content="(\d+)">/;
+const LOOK_EVERY = 5 * 60e3, PAGE_GRACE = 12 * 60e3;
+
 /* A "no" that the player is meant to read. */
 class Refused extends Error {
   constructor(message, why) { super(message); this.why = why || ''; }
@@ -109,6 +115,8 @@ export class Hub extends DurableObject {
     this.since = this.load('since') || 0;      // when the first player came
     this.pruned = this.load('pruned') || 0;
     this.teamLocked = !!this.load('team-locked');
+    this.newest = this.load('newest-page') || 0;   // copies of the site with a lower number are refused
+    this.looked = 0;                               // when that was last checked
     /* Owners may read private messages, and the site tells players so. Until this version it told them the
        opposite, so what was written before then stays unread. */
     this.dmsSince = this.load('dms-since');
@@ -159,6 +167,7 @@ export class Hub extends DurableObject {
     socket.addEventListener('close', () => this.leave(peer));
     socket.addEventListener('error', () => this.leave(peer));
     if (!this.timer) this.timer = setInterval(() => this.sweep(), 30e3);
+    this.lookAtSite();
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -200,6 +209,7 @@ export class Hub extends DurableObject {
 
   sweep() {
     const now = Date.now();
+    this.lookAtSite();
     for (const p of [...this.peers]) if (now - p.seen > 90e3) this.leave(p);
     for (const [id, s] of this.unsaved) if (now - s.since > 45e3) this.writeSave(id);
     for (const [k, b] of this.buckets) if (now - b.at > 30 * MIN) this.buckets.delete(k);
@@ -257,6 +267,37 @@ export class Hub extends DurableObject {
     throw new Refused('Unknown request.');
   }
 
+  /* ── old copies of the site ── */
+  async lookAtSite() {
+    const now = Date.now(), every = Number(this.env.LOOK_EVERY) || LOOK_EVERY;
+    if (now - this.looked < every) return;
+    this.looked = now;
+    try {
+      const r = await fetch(this.env.SITE || SITE, { cache: 'no-store', signal: AbortSignal.timeout(10e3) });
+      if (!r.ok || !r.body) return;
+      // The page is large and the number is at the top, so stop reading once it is found.
+      const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+      let text = '', found = null;
+      while (!found && text.length < 50000) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        found = (text += value).match(PAGE_NUMBER);
+      }
+      reader.cancel().catch(() => {});
+      // The site before it had numbers counts as 0, in case it is ever put back. Any other page means nothing.
+      if (!found && !/<title>[^<]*idk/i.test(text)) return;
+      const page = found ? Number(found[1]) : 0, changed = Date.parse(r.headers.get('last-modified')) || 0;
+      if (page === this.newest || (page > this.newest && Date.now() - changed < PAGE_GRACE)) return;
+      this.save('newest-page', this.newest = page);
+      for (const p of [...this.peers]) if (p.page < page) this.tooOld(p);
+    } catch {}   // the site could not be read, so the last number still counts
+  }
+  tooOld(peer) {
+    this.send(peer, { t: 'old' });
+    this.leave(peer);
+    return {};
+  }
+
   /* ── who may come in ── */
   block(peer, kind, until, extra) {
     this.send(peer, { t: 'block', kind, left: until - Date.now(), forever: until >= FOREVER, ...extra });
@@ -269,6 +310,8 @@ export class Hub extends DurableObject {
 
   async hello(peer, m) {
     if (peer.id) throw new Refused('Already signed in.');
+    peer.page = Number(m.page) || 0;
+    if (peer.page < this.newest) return this.tooOld(peer);
     const now = Date.now();
     let hash = m.token ? await sha256(String(m.token)) : '';
     let d = hash && (this.row('SELECT * FROM devices WHERE token=?', hash)

@@ -20,6 +20,11 @@ It runs on [Cloudflare Workers](https://workers.cloudflare.com). The free plan i
 npx wrangler deploy
 ```
 
+**Updating the site:** add 1 to the number in the first lines of `index.html` (`idkgg-page`). The server reads it from the
+live site and, about 12 to 17 minutes later, turns away every copy with a lower number. They get a notice with a button
+for the new version. Leave the number alone for a small change that nobody needs to refresh for. If the site moves, change
+`SITE` in both `index.html` and `worker.js`. Somebody who edits the number in their own copy can still get in.
+
 Bans, ranks, chat and everybody's progress are kept when a new version goes up. It takes over within five minutes, and
 players reconnect by themselves in a second or two. To try a change out first, add `--name idkgg-trial`, which makes a
 separate server with nothing in it. Delete that one when you are done with it.
