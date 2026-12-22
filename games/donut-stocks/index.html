@@ -1,0 +1,1668 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+<title>Donut Stocks</title>
+<meta name="description" content="Donut Stocks is a fast stock-trading game themed on the Donut SMP Minecraft economy. Buy, sell and short items while news and rumors move prices, and race 11 rival traders to the top.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Pixelify+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: a pocket trading terminal on a bakery counter. Phone = one screen at a time with bottom tabs.
+   Desktop = market list | chart + ticket | tabbed side desk. Notched pixel corners instead of round cards. */
+:root {
+  --bg: #1b100d; --bg2: #281813; --bg3: #35201a; --line: #4d2f25;
+  --ink: #fbeee3; --ink2: #c7a596; --ink3: #8f6f62;
+  --pink: #ff8cc4; --pink-d: #c23aa0; --gold: #ffc65c;
+  --up: #58e3a0; --down: #ff6b5e;
+  --sky: #6ec6ff; --lemon: #ffe36e; --mint: #7df0c0; --lilac: #c4a1ff; --tang: #ffa05a;
+  --f-d: "Pixelify Sans", "Courier New", ui-monospace, monospace;
+  --f-b: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 400 14px/1.45 var(--f-b); -webkit-tap-highlight-color: transparent; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); background: var(--bg); z-index: 60; }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { font-family: var(--f-d); font-weight: 600; text-wrap: balance; }
+small { font-size: 12px; }
+.gut { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.num { font-variant-numeric: tabular-nums; }
+.up { color: var(--up); } .down { color: var(--down); } .mute { color: var(--ink2); } .gold { color: var(--gold); }
+.lbl { font: 500 11px/1 var(--f-d); letter-spacing: .08em; text-transform: uppercase; color: var(--ink2); }
+.spr { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+.nb { box-shadow: 3px 0 0 0 var(--nc, var(--line)), -3px 0 0 0 var(--nc, var(--line)), 0 3px 0 0 var(--nc, var(--line)), 0 -3px 0 0 var(--nc, var(--line)); }
+.panel { background: var(--bg2); margin: 3px; padding: 14px; --nc: var(--line); }
+
+/* buttons */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 8px 16px 10px; font: 600 15px/1 var(--f-d); letter-spacing: .02em; color: #2a0f1c; background: var(--pink); margin: 3px; --nc: #7a2a55;
+  box-shadow: 3px 0 0 0 var(--nc), -3px 0 0 0 var(--nc), 0 3px 0 0 var(--nc), 0 -3px 0 0 var(--nc), inset 0 -4px 0 0 rgba(0,0,0,.25), inset 0 3px 0 0 rgba(255,255,255,.3); transition: transform .06s; }
+.btn:active:not(:disabled) { transform: translateY(2px); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.up { background: var(--up); --nc: #1d6b48; color: #0b2a1c; }
+.btn.down { background: var(--down); --nc: #8a2a22; color: #2d0a07; }
+.btn.gold { background: var(--gold); --nc: #8a5f12; color: #2e1d04; }
+.btn.ghost { background: var(--bg3); color: var(--ink); --nc: var(--line); box-shadow: 3px 0 0 0 var(--nc), -3px 0 0 0 var(--nc), 0 3px 0 0 var(--nc), 0 -3px 0 0 var(--nc), inset 0 -3px 0 0 rgba(0,0,0,.25); }
+.btn.sm { min-height: 32px; padding: 6px 10px 8px; font-size: 13px; }
+.btn.block { display: flex; width: calc(100% - 6px); }
+.chip { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; min-width: 40px; padding: 5px 10px 6px; margin: 3px; font: 600 13px/1 var(--f-d); background: var(--bg3); color: var(--ink2); --nc: var(--line); }
+.chip.on { background: var(--pink); color: #2a0f1c; --nc: #7a2a55; }
+.chip.lock { opacity: .5; }
+.chips { display: flex; flex-wrap: wrap; align-items: center; }
+.chips.scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 4px 0; }
+.chips.scroll::-webkit-scrollbar { display: none; }
+.chips.scroll .chip { flex: none; }
+
+/* HUD */
+.hud { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 50; background: var(--bg); border-bottom: 3px solid var(--line); }
+.hud-in { display: grid; gap: 10px; padding-block: 10px 0; max-width: 1320px; margin: 0 auto; }
+.hud-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.brand .ic { width: 28px; height: 28px; flex: none; }
+.brand b { font: 700 18px/1 var(--f-d); letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+.brand b i { font-style: normal; color: var(--pink); }
+.speed { display: flex; align-items: center; }
+.speed button { min-width: 36px; min-height: 36px; padding: 0 6px; margin: 2px; font: 600 13px/1 var(--f-d); background: var(--bg3); color: var(--ink2); --nc: var(--line); display: inline-flex; align-items: center; justify-content: center; }
+.speed button.on { background: var(--gold); color: #2e1d04; --nc: #8a5f12; }
+.speed svg { width: 14px; height: 14px; fill: currentColor; }
+.stats { display: grid; grid-template-columns: 1.5fr 1fr .8fr; gap: 10px; }
+.stat { min-width: 0; display: grid; gap: 4px; }
+.stat b { font: 700 22px/1 var(--f-d); white-space: nowrap; }
+.stat.big b { font-size: 26px; }
+.stat small { white-space: nowrap; }
+.dayrow { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; }
+.dayrow .lbl { white-space: nowrap; }
+.dbar { flex: 1; height: 8px; background: var(--bg3); position: relative; overflow: hidden; }
+.dbar i { position: absolute; inset: 0 auto 0 0; width: 0; background: repeating-linear-gradient(90deg, var(--pink) 0 6px, var(--pink-d) 6px 8px); transition: width .4s linear; }
+.mood { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.mood i { width: 8px; height: 8px; background: var(--mc, var(--ink3)); display: inline-block; }
+
+/* news strip */
+.strip { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 8px 0; text-align: left; border-bottom: 2px dashed var(--line); }
+.strip .tag { flex: none; }
+.strip span.h { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag { display: inline-block; padding: 3px 6px 4px; font: 600 11px/1 var(--f-d); letter-spacing: .06em; text-transform: uppercase; background: var(--tc, var(--bg3)); color: var(--tt, var(--ink)); }
+.tag.breaking { --tc: var(--down); --tt: #2d0a07; } .tag.rumor { --tc: var(--lemon); --tt: #3a2e04; } .tag.debunk { --tc: var(--lilac); --tt: #251046; }
+.tag.sys { --tc: var(--sky); --tt: #08283d; } .tag.flavor { --tc: var(--bg3); --tt: var(--ink2); } .tag.pos { --tc: var(--up); --tt: #0b2a1c; } .tag.neg { --tc: var(--down); --tt: #2d0a07; }
+
+/* layout */
+main.grid { max-width: 1320px; margin: 0 auto; padding-block: 14px 92px; }
+main.grid > section { display: none; }
+main.grid > section.on { display: block; }
+.sechead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.sechead h2 { font-size: 20px; }
+nav.tabs { position: fixed; inset: auto 0 0 0; z-index: 45; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--bg2); border-top: 3px solid var(--line); padding: 6px max(16px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+nav.tabs button { display: grid; justify-items: center; gap: 4px; padding: 6px 2px; min-height: 52px; color: var(--ink2); font: 600 11px/1 var(--f-d); letter-spacing: .06em; text-transform: uppercase; position: relative; }
+nav.tabs button .ic { width: 24px; height: 24px; opacity: .7; }
+nav.tabs button.on { color: var(--pink); } nav.tabs button.on .ic { opacity: 1; }
+nav.tabs button.on::after { content: ""; position: absolute; top: -9px; left: 25%; right: 25%; height: 3px; background: var(--pink); }
+nav.tabs .dot { position: absolute; top: 2px; right: 22%; min-width: 16px; height: 16px; padding: 0 4px; background: var(--down); color: #2d0a07; font: 700 11px/16px var(--f-d); text-align: center; }
+
+/* market list */
+.row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 64px auto; align-items: center; gap: 10px; width: 100%; padding: 10px 6px; text-align: left; border-bottom: 2px solid var(--line); min-height: 60px; }
+.row:hover { background: var(--bg3); }
+.row.sel { background: var(--bg3); box-shadow: inset 4px 0 0 0 var(--pink); }
+.row .ico { width: 40px; height: 40px; }
+.row .nm { min-width: 0; display: grid; gap: 3px; }
+.row .nm b { font: 700 16px/1 var(--f-d); letter-spacing: .03em; display: flex; align-items: center; gap: 6px; }
+.row .nm small { color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .px { display: grid; justify-items: end; gap: 3px; text-align: right; }
+.row .px b { font: 600 15px/1 var(--f-b); padding: 2px 4px; margin: -2px -4px; }
+.row .px small { font-weight: 600; }
+.spark { width: 64px; height: 26px; overflow: visible; }
+.spark polyline { fill: none; stroke: var(--sc, var(--ink2)); stroke-width: 1.8; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.hold { font: 600 10px/1 var(--f-d); padding: 2px 4px 3px; background: var(--bg3); color: var(--gold); letter-spacing: .04em; }
+
+/* detail / trade */
+#p-detail { display: none; }
+#p-detail.open { display: block; position: fixed; inset: 0; z-index: 70; overflow-y: auto; background: var(--bg); padding: calc(10px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); overscroll-behavior: contain; }
+.dhead { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.dhead .ico { width: 48px; height: 48px; flex: none; }
+.dhead h2 { font-size: 24px; line-height: 1.05; }
+.dhead .sub { color: var(--ink2); font-size: 12px; }
+.dhead .pr { margin-left: auto; text-align: right; }
+.dhead .pr b { display: block; font: 700 26px/1 var(--f-d); }
+.back { min-width: 40px; min-height: 40px; font: 700 20px/1 var(--f-d); background: var(--bg3); --nc: var(--line); margin: 3px; flex: none; }
+.chart { position: relative; height: 210px; background: var(--bg); --nc: var(--line); margin: 3px; }
+.chart canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-top: 10px; }
+.kv div { display: grid; gap: 4px; }
+.kv b { font: 600 15px/1.1 var(--f-b); }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+.seg .chip { margin: 3px; min-height: 40px; font-size: 15px; }
+.seg .chip.on.sell { background: var(--down); --nc: #8a2a22; color: #2d0a07; }
+.seg .chip.on.buy { background: var(--up); --nc: #1d6b48; color: #0b2a1c; }
+.field { display: grid; gap: 6px; margin-bottom: 12px; }
+.qty { display: flex; align-items: center; gap: 8px; }
+.qty input { flex: 1; min-width: 0; height: 44px; padding: 0 12px; font: 600 20px/1 var(--f-d); color: var(--ink); background: var(--bg); border: 0; margin: 3px; --nc: var(--line); text-align: right; }
+.est { display: grid; gap: 6px; padding: 10px 12px; background: var(--bg); margin: 3px 3px 12px; font-size: 13px; }
+.est div { display: flex; justify-content: space-between; gap: 10px; } .est span:first-child { color: var(--ink2); }
+.warn { color: var(--lemon); font-size: 12px; }
+.posbox { display: grid; gap: 8px; padding: 12px; background: var(--bg); margin: 3px 3px 12px; }
+.posbox .top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.posbox .top b { font: 700 18px/1 var(--f-d); }
+.desc { color: var(--ink2); font-size: 13px; margin-top: 10px; }
+
+.wrapx { max-width: 1320px; margin: 0 auto; }
+/* chest */
+.empty { padding: 22px 12px; text-align: center; color: var(--ink2); display: grid; justify-items: center; gap: 10px; }
+.empty .spr { width: 44px; height: 44px; opacity: .8; }
+.sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+.sum div { display: grid; gap: 4px; min-width: 0; } .sum b { font: 700 17px/1.1 var(--f-d); white-space: nowrap; }
+.pcard { display: grid; gap: 10px; padding: 12px; margin: 3px 3px 12px; background: var(--bg2); --nc: var(--line); }
+.pcard .t { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.pcard .t .ico { width: 36px; height: 36px; }
+.pcard .t b { font: 700 17px/1 var(--f-d); letter-spacing: .03em; display: block; margin-bottom: 4px; }
+.pcard .t .r { text-align: right; } .pcard .t .r b { font: 700 18px/1 var(--f-d); }
+.pcard .g { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; font-size: 12px; }
+.pcard .g div { display: grid; gap: 3px; } .pcard .g b { font-size: 13px; font-weight: 600; }
+.pcard .acts { display: flex; flex-wrap: wrap; }
+.plot { height: 90px; position: relative; background: var(--bg); margin: 3px; } .plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hist { display: grid; gap: 6px; font-size: 13px; }
+.hist div { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 2px solid var(--line); }
+
+/* news */
+.nitem { display: grid; gap: 6px; padding: 12px; margin: 3px 3px 10px; background: var(--bg2); --nc: var(--line); }
+.nitem.breaking { --nc: #8a2a22; } .nitem.rumor { --nc: #8a7a1e; } .nitem.debunk { --nc: #5a3f8f; } .nitem.sys { --nc: #2a6f98; }
+.nitem .hd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--ink2); font-size: 12px; }
+.nitem h3 { font: 600 17px/1.2 var(--f-d); }
+.nitem p { color: var(--ink2); font-size: 13px; }
+.nitem .tk { display: flex; flex-wrap: wrap; gap: 4px; }
+.stars { color: var(--lemon); letter-spacing: 1px; font-size: 13px; }
+.nitem.new { animation: flash 1.4s ease-out; }
+@keyframes flash { from { background: #4a3a2a; } to { background: var(--bg2); } }
+.tkb { font: 600 12px/1 var(--f-d); padding: 5px 7px 6px; background: var(--bg3); color: var(--ink); margin: 3px; --nc: var(--line); }
+
+/* ranks, badges, shop */
+.lb { display: grid; }
+.lb .r { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 9px 6px; border-bottom: 2px solid var(--line); }
+.lb .r.me { background: var(--bg3); box-shadow: inset 4px 0 0 0 var(--pink); }
+.lb .r .n { font: 700 15px/1 var(--f-d); color: var(--ink2); text-align: center; }
+.lb .r .who { display: grid; gap: 3px; min-width: 0; } .lb .r .who b { font: 600 15px/1 var(--f-d); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb .r .who small { color: var(--ink2); }
+.lb .r .v { text-align: right; display: grid; gap: 3px; } .lb .r .v b { font: 600 15px/1 var(--f-b); }
+.bgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.bdg { display: grid; gap: 4px; padding: 10px; background: var(--bg); margin: 3px; opacity: .45; font-size: 12px; } .bdg b { font: 600 14px/1.1 var(--f-d); } .bdg span { color: var(--ink2); }
+.bdg.got { opacity: 1; --nc: #8a5f12; background: #2f2210; } .bdg.got b { color: var(--gold); }
+.shop { display: grid; gap: 4px; }
+.sitem { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px; margin: 3px 3px 10px; background: var(--bg2); --nc: var(--line); }
+.sitem h3 { font-size: 17px; margin-bottom: 4px; } .sitem p { color: var(--ink2); font-size: 13px; }
+.sitem.owned { --nc: #1d6b48; } .sitem.owned h3::after { content: " (owned)"; color: var(--up); font-size: 13px; }
+
+/* toasts */
+#toasts { position: fixed; z-index: 80; left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) + 128px); display: grid; justify-items: center; gap: 8px; padding: 0 max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); pointer-events: none; }
+.toast { pointer-events: none; width: 100%; max-width: 460px; display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; background: var(--bg3); --nc: var(--pink); animation: pop .28s steps(5); text-align: left; }
+.toast b { font: 600 15px/1.25 var(--f-d); display: block; } .toast span { color: var(--ink2); font-size: 12px; }
+.toast.click { pointer-events: auto; cursor: pointer; }
+.toast.good { --nc: #1d6b48; } .toast.bad { --nc: #8a2a22; } .toast.news { --nc: #8a7a1e; } .toast.badge { --nc: #8a5f12; }
+.toast .spr { width: 28px; height: 28px; flex: none; }
+@keyframes pop { from { transform: translateY(-14px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* intro + end screens */
+.screen { position: fixed; inset: 0; z-index: 90; overflow-y: auto; background: var(--bg); padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); }
+.wrap { max-width: 760px; margin: 0 auto; padding-block: 26px 34px; display: grid; gap: 22px; }
+.hero { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; }
+.hero .big { width: clamp(72px, 20vw, 120px); aspect-ratio: 1; }
+.hero h1 { font-size: clamp(40px, 11vw, 80px); line-height: .9; letter-spacing: .02em; text-transform: uppercase; }
+.hero h1 span { display: block; color: var(--pink); text-shadow: 4px 4px 0 #7a2a55; }
+.lede { font-size: 17px; color: var(--ink2); max-width: 56ch; } .lede b { color: var(--ink); font-weight: 600; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.pick { display: grid; gap: 6px; padding: 14px; text-align: left; background: var(--bg2); margin: 3px; --nc: var(--line); } .pick b { font: 700 20px/1 var(--f-d); } .pick span { color: var(--ink2); font-size: 13px; }
+.pick.on { background: var(--bg3); --nc: var(--pink); } .pick.on b { color: var(--pink); }
+.cards.rows { grid-template-columns: 1fr; } .cards.rows .pick { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+details.more { margin: 0 0 6px; } details.more summary { cursor: pointer; list-style: none; padding: 8px 0 12px; font: 500 11px/1 var(--f-d); letter-spacing: .08em; text-transform: uppercase; color: var(--ink2); }
+details.more summary::-webkit-details-marker { display: none; } details.more summary::before { content: '+ '; color: var(--pink); } details.more[open] summary::before { content: '- '; }
+.how { display: grid; gap: 10px; counter-reset: s; } .how li { list-style: none; display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: start; }
+.how li::before { counter-increment: s; content: counter(s); width: 28px; height: 28px; display: grid; place-items: center; background: var(--bg3); color: var(--gold); font: 700 15px/1 var(--f-d); --nc: var(--line); box-shadow: 3px 0 0 0 var(--nc), -3px 0 0 0 var(--nc), 0 3px 0 0 var(--nc), 0 -3px 0 0 var(--nc); }
+.how ul, .how { padding: 0; margin: 0; }
+.fine { color: var(--ink3); font-size: 12px; }
+.resbig { display: grid; gap: 8px; justify-items: start; } .resbig h1 { font-size: clamp(34px, 9vw, 60px); line-height: 1; color: var(--pink); }
+.resgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; } .resgrid div { display: grid; gap: 5px; } .resgrid b { font: 700 20px/1 var(--f-d); }
+
+@media (min-width: 640px) { .stat b { font-size: 24px; } .stat.big b { font-size: 30px; } .chart { height: 260px; } }
+@media (min-width: 1000px) {
+  main.grid { display: grid; grid-template-columns: 340px minmax(0, 1fr) 400px; grid-template-areas: "market detail nav" "market detail side"; grid-template-rows: auto 1fr; gap: 6px 22px; align-items: start; padding-bottom: 40px; }
+  main.grid > section#p-market { display: block; grid-area: market; }
+  main.grid > section#p-detail, main.grid > section#p-detail.open { display: block; grid-area: detail; position: static; inset: auto; overflow: visible; padding: 0; background: none; z-index: auto; }
+  main.grid > section.side { grid-area: side; }
+  nav.tabs { position: static; grid-area: nav; grid-template-columns: repeat(4, 1fr); padding: 0; background: none; border: 0; }
+  nav.tabs button[data-tab="market"] { display: none; }
+  nav.tabs button.on::after { top: auto; bottom: -4px; }
+  .back { display: none; }
+  #mktFilter.chips.scroll { flex-wrap: wrap; overflow: visible; }
+  #toasts { top: auto; bottom: 24px; justify-items: end; padding-right: 24px; }
+  .toast { max-width: 380px; }
+  .stats { max-width: 760px; }
+  .chart { height: 300px; }
+}
+@media (max-width: 380px) { .stat b { font-size: 19px; } .stat.big b { font-size: 22px; } .brand b { font-size: 15px; } .row { grid-template-columns: 36px minmax(0, 1fr) 52px auto; gap: 8px; } .spark { width: 52px; } }
+@media (max-width: 460px) { .brand b { font-size: 15px; } .brand b i { display: block; } }
+@media (max-width: 350px) { .speed button { min-width: 31px; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head><body>
+
+<div id="app" hidden>
+  <header class="hud">
+    <div class="gut hud-in">
+      <div class="hud-top">
+        <div class="brand"><span class="ic" id="brandIc"></span><b>Donut <i>Stocks</i></b></div>
+        <div class="speed" role="group" aria-label="Game speed">
+          <button id="bPause" class="nb" type="button" aria-label="Pause or resume"><svg viewBox="0 0 14 14" aria-hidden="true"><rect x="3" y="2" width="3" height="10"/><rect x="8" y="2" width="3" height="10"/></svg></button>
+          <button class="nb" type="button" data-sp="1" aria-label="Speed 1x">1x</button>
+          <button class="nb" type="button" data-sp="2" aria-label="Speed 2x">2x</button>
+          <button class="nb" type="button" data-sp="4" aria-label="Speed 4x">4x</button>
+          <button id="bSound" class="nb" type="button" aria-label="Sound on or off"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 5h3l3-3v10L5 9H2z"/><path id="sndWave" d="M10 4h1v6h-1zM12 2h1v10h-1z"/></svg></button>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat big"><span class="lbl">Net worth</span><b class="num" id="nwVal">$25,000</b><small class="num" id="nwSub">+0.0% this season</small></div>
+        <div class="stat"><span class="lbl">Cash</span><b class="num" id="cashVal">$25,000</b><small class="mute num" id="cashSub">&nbsp;</small></div>
+        <div class="stat"><span class="lbl">Rank</span><b class="num" id="rankVal">#6</b><small class="mute" id="rankSub">of 12</small></div>
+      </div>
+      <div class="dayrow"><span class="lbl num" id="dayLbl">Day 1 of 20</span><div class="dbar"><i id="dayBar"></i></div><span class="mood lbl" id="mood"><i></i><span>Neutral</span></span></div>
+    </div>
+  </header>
+  <div class="gut wrapx"><button class="strip" id="strip" type="button"><span class="tag sys" id="stripTag">News</span><span class="h" id="stripH">The auction house is live.</span><span class="mute" aria-hidden="true">&rsaquo;</span></button></div>
+
+  <main class="grid gut" id="grid">
+    <section id="p-market" class="on" aria-label="Market">
+      <div class="sechead"><h2>Auction house</h2><span class="mute" id="mktSub"></span></div>
+      <div class="chips scroll" id="mktFilter" role="group" aria-label="Filter by sector"></div>
+      <div id="mktList"></div>
+    </section>
+    <section id="p-detail" aria-label="Item details"><div id="detailBody"></div></section>
+    <section id="p-chest" class="side" aria-label="Chest"><div class="sechead"><h2>Chest</h2><span class="mute" id="chestSub"></span></div><div id="chestBody"></div></section>
+    <section id="p-news" class="side" aria-label="News"><div class="sechead"><h2>News</h2><span class="mute">Rumors can be fake</span></div><div id="newsBody"></div></section>
+    <section id="p-ranks" class="side" aria-label="Leaderboard"><div class="sechead"><h2>Leaderboard</h2><span class="mute" id="ranksSub"></span></div><div id="ranksBody"></div></section>
+    <section id="p-shop" class="side" aria-label="Shop"><div class="sechead"><h2>Shop</h2><span class="mute">Upgrades cost cash</span></div><div id="shopBody"></div></section>
+    <nav class="tabs" id="tabs" aria-label="Sections">
+      <button type="button" data-tab="market"><span class="ic" data-ic="market"></span>Market</button>
+      <button type="button" data-tab="chest"><span class="ic" data-ic="chest"></span>Chest</button>
+      <button type="button" data-tab="news"><span class="ic" data-ic="news"></span>News<span class="dot" id="newsDot" hidden>0</span></button>
+      <button type="button" data-tab="ranks"><span class="ic" data-ic="trophy"></span>Ranks</button>
+      <button type="button" data-tab="shop"><span class="ic" data-ic="bag"></span>Shop</button>
+    </nav>
+  </main>
+  <div id="toasts" aria-live="polite"></div>
+</div>
+
+<div id="intro" class="screen">
+  <div class="gut wrap">
+    <div class="hero">
+      <div class="big" id="introDonut"></div>
+      <div><p class="lbl" style="margin-bottom:12px">A Donut SMP trading game</p><h1>Donut <span>Stocks</span></h1></div>
+    </div>
+    <p class="lede">Prices on the auction house move every second. <b>Read the news, spot the fake rumors,</b> and trade diamonds, spawners and shards to finish ahead of 11 rival traders.</p>
+    <div class="field"><h2 class="lbl">Season length</h2><div class="cards rows" id="seasonPick"></div></div>
+    <div class="field"><h2 class="lbl">Market</h2><div class="cards" id="seedPick"></div></div>
+    <div><button class="btn block" id="bStart" type="button">Open the auction house</button><p class="fine" id="introBest" style="margin:10px 3px 0"></p></div>
+    <div class="field"><h2 class="lbl">How it works</h2>
+      <ol class="how">
+        <li><span>Prices tick every second. Pause or speed up with the buttons at the top.</span></li>
+        <li><span><b>Buy</b> to profit when a price rises. <b>Short</b> to profit when it falls. Leverage multiplies both, and a bad move gets you liquidated.</span></li>
+        <li><span>Breaking news is real. Rumors may not be: a staff leak is usually true, a viral clip usually is not. Trust the leak or fade the hype.</span></li>
+        <li><span>Every trade pays an auction house fee and big orders move the price. Finish the season with more money than the rivals.</span></li>
+      </ol>
+    </div>
+    <p class="fine">Fan-made game. Not affiliated with the Donut SMP server, its staff or Mojang. Every event, rumor and trader here is made up.</p>
+  </div>
+</div>
+
+<div id="end" class="screen" hidden><div class="gut wrap" id="endBody"></div></div>
+<script>
+/* ================= ENGINE (no DOM) ================= */
+const START_CASH = 25000;
+const TPD = 12; // ticks per day
+const SEASONS = {
+  quick: { label: 'Quick', days: 12, blurb: '12 days, about 2.5 min' },
+  standard: { label: 'Standard', days: 20, blurb: '20 days, about 4 min' },
+  long: { label: 'Marathon', days: 30, blurb: '30 days, about 6 min' }
+};
+const FEE = 0.01;          // auction house fee per trade (notional)
+const BORROW = 0.005;      // daily borrow cost on borrowed notional
+const MAINT = 0.05;        // liquidation when equity < 5% of position value
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function hashSeed(s) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+function gauss(r) {
+  let u = 0, v = 0;
+  while (u === 0) u = r();
+  while (v === 0) v = r();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+function pick(r, a) { return a[Math.floor(r() * a.length)]; }
+function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+
+/* s symbol, n name, sec sector, p base price, vol per-tick sigma, mu drift per tick,
+   beta market sensitivity, depth = $ notional that moves price 1%, kap mean reversion,
+   jp jump probability per tick, js jump scale, risk 1-5 stars, tag one-liner */
+const TICKERS = [
+  { s: 'DONT', n: 'Glazed Donut', sec: 'Bakery', p: 75, vol: .011, mu: .00012, beta: 1.0, depth: 260000, kap: .010, jp: 0, js: 0, risk: 2, tag: 'The flagship item. Moves with the whole server.' },
+  { s: 'SHRD', n: 'Shard', sec: 'Bakery', p: 620, vol: .014, mu: .0001, beta: .7, depth: 140000, kap: .014, jp: 0, js: 0, risk: 3, tag: 'Premium currency. Sale events crush it.' },
+  { s: 'COBL', n: 'Cobblestone', sec: 'Ores', p: 3.2, vol: .0035, mu: .00003, beta: .25, depth: 320000, kap: .030, jp: 0, js: 0, risk: 1, tag: 'Dull and stable. A safe parking spot.' },
+  { s: 'DMND', n: 'Diamond', sec: 'Ores', p: 420, vol: .012, mu: .00015, beta: .9, depth: 190000, kap: .012, jp: 0, js: 0, risk: 2, tag: 'The classic store of value.' },
+  { s: 'NTHR', n: 'Netherite', sec: 'Ores', p: 1450, vol: .018, mu: .00014, beta: 1.1, depth: 110000, kap: .010, jp: .004, js: .05, risk: 4, tag: 'Rich players only. Big swings.' },
+  { s: 'XPBT', n: 'XP Bottle', sec: 'Farms', p: 18, vol: .016, mu: .0001, beta: .8, depth: 110000, kap: .016, jp: 0, js: 0, risk: 3, tag: 'Cheap, busy, and fashionable.' },
+  { s: 'SPWN', n: 'Spawner', sec: 'Farms', p: 3600, vol: .022, mu: .00016, beta: 1.2, depth: 80000, kap: .008, jp: .005, js: .06, risk: 5, tag: 'Big money farms. One patch can break it.' },
+  { s: 'PRLS', n: 'Ender Pearl', sec: 'Gear', p: 46, vol: .014, mu: .0001, beta: .85, depth: 150000, kap: .014, jp: 0, js: 0, risk: 2, tag: 'Every raid needs a stack.' },
+  { s: 'TOTM', n: 'Totem', sec: 'Gear', p: 140, vol: .017, mu: .0001, beta: .9, depth: 120000, kap: .012, jp: 0, js: 0, risk: 3, tag: 'PvP staple. Loves a tournament.' },
+  { s: 'CRYS', n: 'End Crystal', sec: 'Gear', p: 95, vol: .018, mu: .0001, beta: .95, depth: 120000, kap: .012, jp: 0, js: 0, risk: 3, tag: 'Explosive demand, explosive swings.' },
+  { s: 'GAPL', n: 'God Apple', sec: 'Gear', p: 260, vol: .016, mu: .00012, beta: .9, depth: 130000, kap: .012, jp: 0, js: 0, risk: 3, tag: 'Rare snack. Always in demand.' },
+  { s: 'ELYT', n: 'Elytra', sec: 'Gear', p: 880, vol: .019, mu: .00013, beta: 1.0, depth: 100000, kap: .010, jp: .003, js: .05, risk: 4, tag: 'Wings sell fast and crash faster.' },
+  { s: 'DIRT', n: 'Dirt Coin', sec: 'Meme', p: 12, vol: .034, mu: -.0003, beta: 1.5, depth: 55000, kap: .004, jp: .012, js: .14, risk: 5, tag: 'Pure hype. It pumps, then it rugs.' }
+];
+const TK = {};
+TICKERS.forEach((t, i) => { t.i = i; TK[t.s] = t; });
+const SECTORS = ['Bakery', 'Ores', 'Farms', 'Gear', 'Meme'];
+
+/* ---------- formatting ---------- */
+function fmtMoney(n, signed) {
+  const a = Math.abs(n), sg = n < 0 ? '-' : (signed ? '+' : '');
+  let s;
+  if (a >= 1e9) s = (a / 1e9).toFixed(2) + 'B';
+  else if (a >= 1e6) s = (a / 1e6).toFixed(2) + 'M';
+  else if (a >= 1e5) s = (a / 1e3).toFixed(1) + 'K';
+  else s = Math.round(a).toLocaleString('en-US');
+  return sg + '$' + s;
+}
+function fmtPrice(p) {
+  if (p >= 1000) return '$' + Math.round(p).toLocaleString('en-US');
+  return '$' + p.toFixed(2);
+}
+function fmtPct(x, d) {
+  const v = x * 100;
+  return (v > 0 ? '+' : '') + v.toFixed(d === undefined ? 1 : d) + '%';
+}
+function fmtQty(q) { return Math.abs(q).toLocaleString('en-US'); }
+
+/* ---------- news data ---------- */
+/* h breaking headline, b detail, r rumor claim, fx [ticker, log move], w weight, rum can be rumored,
+   all = market-wide shock (scaled by each ticker's beta) */
+const EVENTS = [
+  { id: 'spawner_nerf', h: 'Patch 4.2 cuts spawner output by 30%', b: 'Skeleton farms lose a third of their income overnight.', r: 'Spawner output is getting cut hard', fx: [['SPWN', -.26], ['XPBT', -.06]], w: 1.2, rum: 1 },
+  { id: 'spawner_buff', h: 'Spawner stacking rules approved', b: 'Bigger farms are allowed again. Demand is heating up.', r: 'Spawner stacking is coming back', fx: [['SPWN', .24], ['XPBT', .05]], w: 1, rum: 1 },
+  { id: 'spawner_crate', h: 'Spawner crate returns for the weekend', b: 'More spawners hit the auction house. Sellers undercut each other.', r: 'A spawner crate drops this weekend', fx: [['SPWN', -.16]], w: 1, rum: 1 },
+  { id: 'shard_double', h: 'Double shard weekend announced', b: 'Shard supply is about to flood the server.', r: 'Double shards are coming this weekend', fx: [['SHRD', -.19], ['DONT', -.03]], w: 1, rum: 1 },
+  { id: 'shard_down', h: 'Shard store goes offline for maintenance', b: 'No new shards until it returns. Holders smile.', r: 'The shard store is closing for a while', fx: [['SHRD', .15]], w: 1, rum: 1 },
+  { id: 'afk_cut', h: 'AFK pool shard rate halved', b: 'Earning shards just got a lot slower.', r: 'Shard income from AFK is getting halved', fx: [['SHRD', .2], ['DONT', -.02]], w: 1, rum: 1 },
+  { id: 'elytra_buff', h: 'Elytra durability buffed in the snapshot', b: 'Flyers rejoice. Stock is going fast.', r: 'Elytra are getting a durability buff', fx: [['ELYT', .19], ['PRLS', .04]], w: 1, rum: 1 },
+  { id: 'endcity_nerf', h: 'End city loot tables nerfed', b: 'Fewer wings to find, so prices jump.', r: 'End city loot is getting nerfed', fx: [['ELYT', .21]], w: .9, rum: 1 },
+  { id: 'elytra_bug', h: 'Infinite glide bug found, hotfix coming', b: 'Sellers dump stock before the patch lands.', r: 'An infinite glide bug is about to be patched', fx: [['ELYT', -.16], ['PRLS', -.03]], w: .9, rum: 1 },
+  { id: 'pvp_tourney', h: 'PvP tournament announced with a huge prize pool', b: 'Teams stock up on totems, crystals and apples.', r: 'A giant PvP tournament is on the way', fx: [['TOTM', .17], ['CRYS', .15], ['GAPL', .13], ['PRLS', .05]], w: 1.2, rum: 1 },
+  { id: 'totem_recipe', h: 'Dev confirms totems will be craftable', b: 'Supply is about to explode.', r: 'Totems may become craftable', fx: [['TOTM', -.28]], w: .6, rum: 1 },
+  { id: 'gapl_vote', h: 'God apples join the vote party rewards', b: 'Free apples for everyone. Prices wobble.', r: 'God apples are joining the vote rewards', fx: [['GAPL', -.17]], w: .9, rum: 1 },
+  { id: 'crys_ban', h: 'Staff review crystal PvP rules', b: 'Players panic-sell their stacks.', r: 'Crystal PvP is getting banned', fx: [['CRYS', -.2], ['TOTM', -.04]], w: .9, rum: 1 },
+  { id: 'debris_close', h: 'Patch moves ancient debris closer to the surface', b: 'Netherite just got easier to farm.', r: 'Netherite will be easier to find', fx: [['NTHR', -.15]], w: 1, rum: 1 },
+  { id: 'mining_update', h: 'Mining update adds richer diamond veins', b: 'More diamonds are on the way.', r: 'Diamond veins are getting richer', fx: [['DMND', -.13], ['NTHR', -.04], ['COBL', .02]], w: 1, rum: 1 },
+  { id: 'beacon_meta', h: 'Beacon bases become the new meta', b: 'Everyone wants netherite blocks to power them.', r: 'Beacon bases are about to blow up', fx: [['NTHR', .16], ['DMND', .07]], w: 1, rum: 1 },
+  { id: 'xp_exploit', h: 'XP farm exploit patched', b: 'Honest farmers face less competition.', r: 'An XP exploit will be patched', fx: [['XPBT', .2]], w: 1, rum: 1 },
+  { id: 'enchant_meta', h: 'New enchant combo goes viral', b: 'Everybody wants XP bottles.', r: 'A new enchant combo is going viral', fx: [['XPBT', .16], ['GAPL', .03]], w: 1, rum: 1 },
+  { id: 'pearl_ban', h: 'Pearl stasis chambers banned', b: 'Raiders lose a favorite trick.', r: 'Pearl stasis is getting banned', fx: [['PRLS', -.19]], w: 1, rum: 1 },
+  { id: 'pearl_cd', h: 'Pearl cooldown reduced', b: 'Teleporting everywhere is back on.', r: 'Pearl cooldown is getting cut', fx: [['PRLS', .13]], w: 1, rum: 1 },
+  { id: 'donut_day', h: 'Donut Day: staff hands out glazed donuts', b: 'Everyone wants a glazed donut right now.', r: 'A big Donut Day event is coming', fx: [['DONT', .24], ['SHRD', .02]], w: 1.2, rum: 1 },
+  { id: 'donut_audit', h: 'Auction house audit hits the bakery district', b: 'Donut sellers freeze their listings.', r: 'An auction house audit is coming', fx: [['DONT', -.17], ['SHRD', -.03]], w: 1, rum: 1 },
+  { id: 'sprinkles_dlc', h: 'Sprinkles update ships', b: 'Fancy donuts, fancy prices.', r: 'A sprinkles update is about to ship', fx: [['DONT', .14], ['SHRD', .04]], w: 1, rum: 1 },
+  { id: 'dirt_pump', h: 'Big streamer calls Dirt Coin "the next big thing"', b: 'Chat spams the buy button.', r: 'A huge streamer is about to shill Dirt Coin', fx: [['DIRT', .55]], w: 1.1, rum: 1 },
+  { id: 'dirt_rug', h: 'Dirt Coin devs rug the server', b: 'Whales vanish with the liquidity.', r: 'Dirt Coin devs are about to cash out', fx: [['DIRT', -.5]], w: .9, rum: 1 },
+  { id: 'dirt_vote', h: 'Dirt Coin trends on the vote party', b: 'Newbies pile in.', r: 'Dirt Coin is about to trend', fx: [['DIRT', .3]], w: 1, rum: 1 },
+  { id: 'rotation', h: 'Whales rotate from ores into gear', b: 'Diamonds and netherite sag while gear surges.', r: 'Whales are rotating out of ores', fx: [['DMND', -.08], ['NTHR', -.09], ['ELYT', .1], ['GAPL', .09], ['TOTM', .07]], w: 1, rum: 1 },
+  { id: 'cobble_gen', h: 'Cobble generator patch speeds up mining', b: 'Cobblestone is suddenly everywhere.', r: 'A cobble generator patch is on the way', fx: [['COBL', -.1], ['DMND', .03]], w: .7, rum: 1 },
+  { id: 'lag_spike', h: 'Lag spike freezes the auction house', b: 'Traders panic and everything dips.', r: 'Server lag is about to spike', all: -.07, fx: [], w: .8, rum: 0 },
+  { id: 'trailer', h: 'Big update trailer drops', b: 'Hype lifts every item on the server.', r: 'A massive update trailer is coming', all: .08, fx: [], w: .8, rum: 1 },
+  { id: 'wipe_date', h: 'Season wipe date confirmed', b: 'Players start cashing out.', r: 'The wipe date is about to be announced', all: -.1, fx: [], w: .9, rum: 1, late: .6 },
+  { id: 'dev_ama', h: 'Dev AMA promises economy fixes', b: 'Confidence returns to the market.', r: 'A dev AMA is coming', all: .06, fx: [], w: .8, rum: 0 },
+  { id: 'mass_raid', h: 'Mass raid wipes out the biggest team', b: 'Their loot floods the market.', r: 'A mass raid just hit the top team', all: -.04, fx: [['SPWN', -.1], ['GAPL', -.06], ['TOTM', -.06]], w: .8, rum: 0 }
+];
+const SOURCES = [
+  { n: 'Staff alt on Discord', rel: .85, pump: .22, stars: 4, w: .2 },
+  { n: 'Streamer hint', rel: .65, pump: .34, stars: 3, w: .3 },
+  { n: 'Blurry screenshot', rel: .5, pump: .44, stars: 2, w: .3 },
+  { n: 'Viral clip', rel: .3, pump: .58, stars: 1, w: .2 }
+];
+const FLAVOR = [
+  'Someone rtp\'d into lava holding four stacks of diamonds.',
+  'The AFK pool is full again. Queue time: 14 minutes.',
+  'A new team claims it will buy the whole auction house.',
+  'Bounties are climbing. Somebody upset the wrong team.',
+  'A builder finishes a giant donut statue at spawn.',
+  'Chat insists the next crate will be good. It was not.',
+  'A lone trader lists one cobblestone for $1,000. Nobody knows why.',
+  'The orders board is busy. Buyers wanted it yesterday.',
+  'Spawn is packed with players showing off new gear.',
+  'A team posts a base tour. Nobody asked, everybody watched.',
+  'Maintenance window passes without a single problem for once.',
+  'A newbie asks where the diamonds are. Chat sends 14 different answers.'
+];
+
+function wpick(r, arr, wf) {
+  let tot = 0;
+  for (const a of arr) tot += wf(a);
+  let x = r() * tot;
+  for (const a of arr) { x -= wf(a); if (x <= 0) return a; }
+  return arr[arr.length - 1];
+}
+function evTickers(e) {
+  return e.fx.map(f => f[0]);
+}
+
+/* ---------- game state ---------- */
+const SHK = 0.4; // share of a pending shock that lands each tick
+const REGIMES = [
+  { name: 'Calm', mu: .0002, vm: 1.0, w: .35 },
+  { name: 'Hype', mu: .0012, vm: 1.1, w: .25 },
+  { name: 'Panic', mu: -.0013, vm: 1.35, w: .2 },
+  { name: 'Choppy', mu: 0, vm: 1.2, w: .2 }
+];
+const BOT_DEFS = [
+  { n: 'CrateGoblin', style: 'momentum', lev: 1.2 },
+  { n: 'LavaLarry', style: 'degen', lev: 4 },
+  { n: 'SpawnerSally', style: 'whale', lev: 1.2 },
+  { n: 'AFK_Andy', style: 'sleeper', lev: 1 },
+  { n: 'BeetBaron', style: 'index', lev: 1 },
+  { n: 'PearlPhil', style: 'contrarian', lev: 1 },
+  { n: 'ShulkerSue', style: 'news', lev: 1 },
+  { n: 'GlazeGuru', style: 'momentum', lev: 1 },
+  { n: 'TotemTina', style: 'degen', lev: 3 },
+  { n: 'RTP_Randy', style: 'random', lev: 1.5 },
+  { n: 'DirtDaddy', style: 'dirt', lev: 2 }
+];
+const BADGES = [
+  { id: 'first_bite', n: 'First bite', d: 'Close a profitable trade.' },
+  { id: 'rekt', n: 'Rekt', d: 'Get liquidated. It happens to everyone.' },
+  { id: 'diamond_hands', n: 'Diamond hands', d: 'Hold through a 15% drop and still sell for a profit.' },
+  { id: 'fade_hype', n: 'Fade the hype', d: 'Profit from betting against a rumor that turned out fake.' },
+  { id: 'trust_leak', n: 'Trust the leak', d: 'Profit from acting on a rumor that turned out true.' },
+  { id: 'whale', n: 'Whale alert', d: 'Reach 4x your starting money.' },
+  { id: 'degen_win', n: 'Degen hours', d: 'Close a profitable trade at x5 or higher.' },
+  { id: 'sprinkles', n: 'Sprinkles', d: 'Hold 5 different items at once.' },
+  { id: 'shorty', n: 'Shorty', d: 'Close a short after a 10% price drop.' },
+  { id: 'rug_pulled', n: 'Rug pulled', d: 'Hold Dirt Coin when the devs rug.' },
+  { id: 'survivor', n: 'Wipe survivor', d: 'Finish a season in profit.' },
+  { id: 'champion', n: 'Top of the AH', d: 'Finish a season in first place.' }
+];
+const SHOP = [
+  { id: 'insider', n: 'Insider Discord', cost: 6000, d: 'Rumors show their exact chance of being true.' },
+  { id: 'vip', n: 'VIP auction rank', cost: 8000, d: 'Auction house fees are cut in half.' },
+  { id: 'degen', n: 'Degen pass', cost: 10000, d: 'Unlocks x5 and x10 leverage.' }
+];
+
+function newGame(seedStr, seasonKey) {
+  const days = SEASONS[seasonKey].days;
+  const seed = hashSeed(seedStr + '|' + seasonKey);
+  const st = {
+    seedStr, seasonKey, days, seed,
+    rng: mulberry32(seed), brng: mulberry32(seed ^ 0x9e3779b9),
+    t: 0, day: 1, over: false,
+    cash: START_CASH, prices: {}, hist: {}, anchor: {},
+    pos: {}, shocks: {}, pending: [], feed: [], nid: 1,
+    regime: { name: 'Calm', mu: .0002, vm: 1, left: 30 },
+    lastEv: -9, usedAt: {}, flags: { insider: false, vip: false, degen: false },
+    stats: { trades: 0, wins: 0, losses: 0, liqs: 0, best: null, worst: null, maxNW: START_CASH, rugged: false, fees: 0 },
+    closed: [], bots: [], nwHist: [START_CASH], badges: {}, newBadges: [], final: null
+  };
+  for (const t of TICKERS) {
+    const p = t.p * (0.92 + st.rng() * 0.16);
+    st.prices[t.s] = p; st.anchor[t.s] = p; st.hist[t.s] = [p]; st.shocks[t.s] = 0;
+  }
+  st.regime = pickRegime(st);
+  for (const b of BOT_DEFS) st.bots.push({ n: b.n, style: b.style, lev: b.lev, nw: START_CASH, w: {}, wn: {}, hist: [START_CASH], rekt: 0 });
+  rebalanceBots(st);
+  addNews(st, { kind: 'sys', h: 'Season ' + (1 + (seed % 9)) + ' opens. The auction house is live.', b: 'You start with ' + fmtMoney(START_CASH) + '. Good luck.', tks: [] });
+  return st;
+}
+function pickRegime(st) {
+  const g = wpick(st.rng, REGIMES, x => x.w);
+  return { name: g.name, mu: g.mu, vm: g.vm, left: 24 + Math.floor(st.rng() * 48) };
+}
+function addNews(st, o) {
+  o.id = st.nid++; o.t = st.t; o.day = st.day;
+  st.feed.unshift(o);
+  if (st.feed.length > 80) st.feed.length = 80;
+  return o;
+}
+function expandFx(e, mag) {
+  const out = [];
+  if (e.all) for (const t of TICKERS) out.push([t.s, e.all * t.beta * mag]);
+  for (const f of e.fx) out.push([f[0], f[1] * mag]);
+  return out;
+}
+function addShocks(st, list, k) {
+  for (const f of list) st.shocks[f[0]] += f[1] * k;
+}
+
+/* ---------- events ---------- */
+function maybeEvent(st) {
+  const r = st.rng;
+  if (r() < 0.025) { addNews(st, { kind: 'flavor', h: pick(r, FLAVOR), b: '', tks: [] }); }
+  if (st.t - st.lastEv < 3 || r() > 0.075) return;
+  const dayFrac = st.t / (st.days * TPD);
+  const pool = EVENTS.filter(e => (!e.late || dayFrac >= e.late) && (st.t - (st.usedAt[e.id] === undefined ? -999 : st.usedAt[e.id]) > TPD * 6));
+  if (!pool.length) return;
+  const e = wpick(r, pool, x => x.w);
+  const mag = 0.8 + r() * 0.45;
+  st.usedAt[e.id] = st.t; st.lastEv = st.t;
+  if (e.rum && r() < 0.6) {
+    const src = wpick(r, SOURCES, x => x.w);
+    const real = r() < src.rel;
+    const delay = Math.round(TPD * (0.5 + r() * 1.2));
+    const fx = expandFx(e, mag);
+    addShocks(st, fx, src.pump);
+    const n = addNews(st, { kind: 'rumor', h: src.n + ' claims: ' + e.r, b: 'Nobody has confirmed it yet.', tks: evTickers(e), mkt: !!e.all, src: src.n, rel: src.rel, stars: src.stars, ev: e.id });
+    st.pending.push({ due: st.t + delay, e, real, src, fx, nid: n.id });
+  } else {
+    fireBreaking(st, e, expandFx(e, mag), '');
+  }
+}
+function fireBreaking(st, e, fx, prefix) {
+  addShocks(st, fx, 1);
+  addNews(st, { kind: 'breaking', h: prefix + e.h, b: e.b, tks: evTickers(e), mkt: !!e.all, ev: e.id });
+  if (e.id === 'dirt_rug' && st.pos.DIRT && st.pos.DIRT.qty > 0) st.stats.rugged = true;
+  botReact(st, fx);
+}
+function resolvePending(st) {
+  for (let i = st.pending.length - 1; i >= 0; i--) {
+    const p = st.pending[i];
+    if (st.t < p.due) continue;
+    st.pending.splice(i, 1);
+    if (p.real) {
+      fireBreaking(st, p.e, p.fx.map(f => [f[0], f[1] * (1 - p.src.pump)]), 'Confirmed: ');
+    } else {
+      addShocks(st, p.fx, -p.src.pump);
+      addNews(st, { kind: 'debunk', h: 'Debunked: ' + p.e.r, b: 'The ' + p.src.n.toLowerCase() + ' was wrong. Prices retrace.', tks: evTickers(p.e), mkt: !!p.e.all, ev: p.e.id });
+    }
+  }
+}
+/* the rumor, if any, that hides a real or fake move for this ticker */
+function rumorEdge(st, s, dir) {
+  for (const p of st.pending) {
+    for (const f of p.fx) {
+      if (f[0] !== s) continue;
+      const sg = f[1] > 0 ? 1 : -1;
+      if (p.real && dir * sg > 0) return 'real';
+      if (!p.real && dir * sg < 0) return 'fade';
+    }
+  }
+  return null;
+}
+
+/* ---------- market step ---------- */
+function stepMarket(st) {
+  if (st.over) return;
+  const r = st.rng;
+  st.t++;
+  st.day = Math.min(st.days, Math.floor((st.t - 1) / TPD) + 1);
+  st.regime.left--;
+  if (st.regime.left <= 0) st.regime = pickRegime(st);
+  const rg = st.regime;
+  const mkt = rg.mu + 0.004 * rg.vm * gauss(r);
+  maybeEvent(st);
+  resolvePending(st);
+  const prev = {};
+  for (const t of TICKERS) {
+    const s = t.s, p0 = st.prices[s];
+    prev[s] = p0;
+    let ret = t.mu * 1.8 + t.beta * mkt + t.vol * rg.vm * gauss(r);
+    ret -= t.kap * Math.log(p0 / st.anchor[s]);
+    if (t.jp && r() < t.jp) ret += clamp(gauss(r) * t.js, -.4, .4);
+    const sh = st.shocks[s];
+    if (sh) {
+      const stp = sh * SHK;
+      ret += stp;
+      st.shocks[s] = Math.abs(sh - stp) < 0.0004 ? 0 : sh - stp;
+    }
+    ret = clamp(ret, -.45, .6);
+    const p = Math.max(p0 * Math.exp(ret), t.p * 0.03);
+    st.prices[s] = p;
+    st.anchor[s] += 0.004 * (p - st.anchor[s]);
+    st.hist[s].push(p);
+  }
+  stepBots(st, prev);
+  if (st.t % TPD === 0) rebalanceBots(st);
+  settlePositions(st);
+  st.nwHist.push(netWorth(st));
+  checkBadges(st);
+  if (st.t >= st.days * TPD) endSeason(st);
+}
+
+/* ---------- positions ---------- */
+function posEquity(st, s) {
+  const p = st.pos[s];
+  return p.margin + p.qty * (st.prices[s] - p.entry);
+}
+function netWorth(st) {
+  let n = st.cash;
+  for (const s in st.pos) n += posEquity(st, s);
+  return n;
+}
+function posView(st, s) {
+  const p = st.pos[s];
+  if (!p) return null;
+  const px = st.prices[s], a = Math.abs(p.qty), dir = p.qty > 0 ? 1 : -1;
+  const eq = p.margin + p.qty * (px - p.entry);
+  let liq = 0;
+  if (dir > 0) liq = Math.max(0, (p.entry - p.margin / a) / (1 - MAINT));
+  else liq = (p.margin / a + p.entry) / (1 + MAINT);
+  if (liq < p.entry * 0.002) liq = 0;
+  return { s, dir, qty: a, entry: p.entry, lev: p.lev, margin: p.margin, eq, pnl: eq - p.cost, pct: (eq - p.cost) / p.cost, value: a * px, liq, sl: p.sl, tp: p.tp };
+}
+function feeRate(st) { return st.flags.vip ? FEE / 2 : FEE; }
+function quote(st, s, side, qty, lev) {
+  const t = TK[s], p = st.prices[s];
+  const imp = Math.min(.15, (qty * p) / t.depth * 0.01);
+  const px = side === 'buy' ? p * (1 + imp) : p * (1 - imp);
+  const notional = qty * px;
+  return { px, imp, notional, fee: notional * feeRate(st), margin: notional / (lev || 1) };
+}
+function maxQty(st, s, dir, lev) {
+  const side = dir > 0 ? 'buy' : 'sell';
+  let q = Math.floor(st.cash / (st.prices[s] * (1 / lev + feeRate(st))));
+  for (let i = 0; i < 60 && q > 0; i++) {
+    const z = quote(st, s, side, q, lev);
+    if (z.margin + z.fee <= st.cash) break;
+    q -= Math.max(1, Math.floor(q * 0.01));
+  }
+  return Math.max(0, q);
+}
+function bumpPrice(st, s, factor) {
+  st.prices[s] *= factor;
+  const h = st.hist[s];
+  h[h.length - 1] = st.prices[s];
+}
+function levAllowed(st, lev) { return lev <= 3 || st.flags.degen; }
+
+function tradeOpen(st, s, dir, qty, lev, slPct, tpPct) {
+  if (st.over) return { ok: false, msg: 'The season is over.' };
+  qty = Math.floor(qty);
+  if (!(qty >= 1)) return { ok: false, msg: 'Pick a quantity first.' };
+  const ex = st.pos[s];
+  if (ex && (ex.qty > 0 ? 1 : -1) !== dir) return { ok: false, msg: 'Close your ' + (ex.qty > 0 ? 'long' : 'short') + ' first.' };
+  if (ex) lev = ex.lev;
+  if (!levAllowed(st, lev)) return { ok: false, msg: 'Buy the Degen pass to use x' + lev + '.' };
+  const q = quote(st, s, dir > 0 ? 'buy' : 'sell', qty, lev);
+  if (q.margin + q.fee > st.cash + 1e-6) return { ok: false, msg: 'Not enough cash for that.' };
+  st.cash -= q.margin + q.fee;
+  st.stats.fees += q.fee;
+  let pos = ex;
+  if (ex) {
+    const na = Math.abs(ex.qty) + qty;
+    ex.entry = (Math.abs(ex.qty) * ex.entry + qty * q.px) / na;
+    ex.qty = dir * na; ex.margin += q.margin; ex.cost += q.margin + q.fee;
+  } else {
+    pos = { qty: dir * qty, entry: q.px, lev, margin: q.margin, cost: q.margin + q.fee, opened: st.t, minPct: 0, edge: rumorEdge(st, s, dir), sl: 0, tp: 0 };
+    st.pos[s] = pos;
+  }
+  if (slPct) pos.sl = dir > 0 ? pos.entry * (1 - slPct) : pos.entry * (1 + slPct);
+  if (tpPct) pos.tp = dir > 0 ? pos.entry * (1 + tpPct) : pos.entry * (1 - tpPct);
+  bumpPrice(st, s, dir > 0 ? 1 + q.imp / 2 : 1 - q.imp / 2);
+  st.stats.trades++;
+  checkBadges(st);
+  return { ok: true, px: q.px, fee: q.fee, qty };
+}
+function closePos(st, s, qty, why) {
+  const pos = st.pos[s];
+  if (!pos) return { ok: false, msg: 'No position.' };
+  const a = Math.abs(pos.qty), dir = pos.qty > 0 ? 1 : -1;
+  const cq = Math.min(Math.floor(qty), a);
+  if (cq < 1) return { ok: false, msg: 'Pick a quantity first.' };
+  const q = quote(st, s, dir > 0 ? 'sell' : 'buy', cq, 1);
+  const f = cq / a;
+  const m = pos.margin * f, gross = dir * cq * (q.px - pos.entry);
+  const proceeds = m + gross - q.fee;
+  const pnl = proceeds - pos.cost * f;
+  st.cash += proceeds;
+  st.stats.fees += q.fee;
+  const rec = { s, dir, qty: cq, entry: pos.entry, exit: q.px, pnl, lev: pos.lev, t: st.t, why: why || 'manual' };
+  pos.margin -= m; pos.cost -= pos.cost * f; pos.qty -= dir * cq;
+  const full = Math.abs(pos.qty) < 1;
+  if (full) delete st.pos[s];
+  bumpPrice(st, s, dir > 0 ? 1 - q.imp / 2 : 1 + q.imp / 2);
+  recordClose(st, rec, pos, full);
+  return { ok: true, pnl, px: q.px, fee: q.fee };
+}
+function recordClose(st, rec, pos, full) {
+  st.closed.unshift(rec);
+  st.stats.trades++;
+  if (rec.pnl > 0) st.stats.wins++; else st.stats.losses++;
+  if (!st.stats.best || rec.pnl > st.stats.best.pnl) st.stats.best = rec;
+  if (!st.stats.worst || rec.pnl < st.stats.worst.pnl) st.stats.worst = rec;
+  if (rec.pnl > 0) {
+    if (pos.edge === 'real') unlock(st, 'trust_leak');
+    if (pos.edge === 'fade') unlock(st, 'fade_hype');
+    if (pos.lev >= 5) unlock(st, 'degen_win');
+    if (pos.minPct <= -.15) unlock(st, 'diamond_hands');
+    if (rec.dir < 0 && rec.exit <= rec.entry * 0.9) unlock(st, 'shorty');
+  }
+}
+function closeAll(st) {
+  for (const s of Object.keys(st.pos)) closePos(st, s, Math.abs(st.pos[s].qty), 'manual');
+}
+function setExits(st, s, slPct, tpPct) {
+  const p = st.pos[s];
+  if (!p) return;
+  const dir = p.qty > 0 ? 1 : -1;
+  p.sl = slPct ? (dir > 0 ? p.entry * (1 - slPct) : p.entry * (1 + slPct)) : 0;
+  p.tp = tpPct ? (dir > 0 ? p.entry * (1 + tpPct) : p.entry * (1 - tpPct)) : 0;
+}
+function settlePositions(st) {
+  for (const s of Object.keys(st.pos)) {
+    const pos = st.pos[s];
+    if (!pos) continue;
+    const p = st.prices[s], dir = pos.qty > 0 ? 1 : -1, a = Math.abs(pos.qty);
+    const borrowed = dir < 0 ? a * pos.entry : (pos.lev > 1 ? a * pos.entry * (1 - 1 / pos.lev) : 0);
+    pos.margin -= borrowed * BORROW / TPD;
+    pos.minPct = Math.min(pos.minPct, dir * (p / pos.entry - 1));
+    const eq = pos.margin + pos.qty * (p - pos.entry), val = a * p;
+    if ((pos.lev > 1 || dir < 0) && eq <= MAINT * val) { liquidate(st, s, eq, val); continue; }
+    if (pos.sl && ((dir > 0 && p <= pos.sl) || (dir < 0 && p >= pos.sl))) { stopOut(st, s, 'Stop-loss'); continue; }
+    if (pos.tp && ((dir > 0 && p >= pos.tp) || (dir < 0 && p <= pos.tp))) { stopOut(st, s, 'Take-profit'); continue; }
+  }
+}
+function liquidate(st, s, eq, val) {
+  const pos = st.pos[s];
+  const back = Math.max(0, eq - 0.02 * val);
+  st.cash += back;
+  const dir = pos.qty > 0 ? 1 : -1;
+  const rec = { s, dir, qty: Math.abs(pos.qty), entry: pos.entry, exit: st.prices[s], pnl: back - pos.cost, lev: pos.lev, t: st.t, why: 'liquidated' };
+  delete st.pos[s];
+  st.stats.liqs++;
+  recordClose(st, rec, pos, true);
+  addNews(st, { kind: 'sys', tone: 'bad', h: 'Liquidated: your x' + pos.lev + ' ' + s + (dir > 0 ? ' long' : ' short') + ' is gone', b: 'The price moved too far against you. Loss ' + fmtMoney(rec.pnl) + '.', tks: [s] });
+}
+function stopOut(st, s, label) {
+  const r = closePos(st, s, Math.abs(st.pos[s].qty), label.toLowerCase());
+  addNews(st, { kind: 'sys', tone: r.pnl >= 0 ? 'good' : 'bad', h: label + ' hit on ' + s, b: 'Closed at ' + fmtPrice(r.px) + '. Result ' + fmtMoney(r.pnl, true) + '.', tks: [s] });
+}
+function buyUpgrade(st, id) {
+  const u = SHOP.find(x => x.id === id);
+  if (!u || st.flags[id]) return { ok: false, msg: 'You already own that.' };
+  if (st.cash < u.cost) return { ok: false, msg: 'Not enough cash.' };
+  st.cash -= u.cost; st.flags[id] = true;
+  return { ok: true };
+}
+
+/* ---------- rival traders ---------- */
+function botReact(st, fx) {
+  for (const b of st.bots) {
+    if (b.style !== 'news') continue;
+    for (const f of fx) {
+      if (Math.abs(f[1]) < .08 || st.brng() < .25) continue;
+      b.w[f[0]] = clamp((b.w[f[0]] || 0) + (f[1] > 0 ? .2 : -.2), -.5, .5);
+    }
+    let tot = 0;
+    for (const k in b.w) tot += Math.abs(b.w[k]);
+    if (tot > 1) for (const k in b.w) b.w[k] /= tot;
+    b.nw *= 1 - 0.004 * 0.2 * b.lev;
+  }
+}
+function stepBots(st, prev) {
+  for (const b of st.bots) {
+    let pr = 0;
+    for (const k in b.w) pr += b.w[k] * (st.prices[k] / prev[k] - 1);
+    b.nw *= Math.max(0.2, 1 + b.lev * pr + 0.0015 * gauss(st.brng));
+    if (b.nw < START_CASH * 0.03) { b.nw = START_CASH * 0.03; }
+    b.hist.push(b.nw);
+  }
+}
+function rebalanceBots(st) {
+  const syms = TICKERS.map(x => x.s);
+  const ret = (s, n) => { const h = st.hist[s]; return Math.log(h[h.length - 1] / h[Math.max(0, h.length - 1 - n)]); };
+  const avg = n => syms.reduce((a, s) => a + ret(s, n), 0) / syms.length;
+  for (const b of st.bots) {
+    const old = b.w;
+    let w = {};
+    if (b.style === 'index') syms.forEach(s => { w[s] = 1 / syms.length; });
+    else if (b.style === 'momentum' || b.style === 'contrarian') {
+      const sorted = syms.slice().sort((x, y) => ret(y, 24) - ret(x, 24));
+      const sel = b.style === 'momentum' ? sorted.slice(0, 3) : sorted.slice(-3);
+      sel.forEach(s => { w[s] = 1 / 3; });
+    } else if (b.style === 'degen') {
+      if (st.t % (TPD * 3) === 0 || !Object.keys(old).length) {
+        const pool = ['DIRT', 'SPWN', 'NTHR', 'ELYT', 'CRYS'];
+        const a = pick(st.brng, pool);
+        let c = pick(st.brng, pool);
+        if (c === a) c = pool[(pool.indexOf(a) + 1) % pool.length];
+        w[a] = .5; w[c] = .5;
+      } else w = old;
+    } else if (b.style === 'whale') w = { DMND: .45, NTHR: .35, SPWN: .2 };
+    else if (b.style === 'sleeper') {
+      if (avg(36) < -.05) b.in = true;
+      else if (b.in && avg(12) > .03) b.in = false;
+      if (b.in) w = { DONT: .5, DMND: .5 };
+    } else if (b.style === 'news') {
+      for (const k in old) { const v = old[k] * .5; if (Math.abs(v) >= .06) w[k] = v; }
+    } else if (b.style === 'random') {
+      for (let i = 0; i < 3; i++) w[pick(st.brng, syms)] = 1 / 3;
+    } else if (b.style === 'dirt') w = { DIRT: .7, DONT: .3 };
+    let to = 0;
+    const keys = new Set(Object.keys(old).concat(Object.keys(w)));
+    keys.forEach(k => { to += Math.abs((w[k] || 0) - (old[k] || 0)); });
+    b.nw *= 1 - 0.004 * to * Math.max(1, b.lev);
+    b.w = w;
+  }
+}
+function leaderboard(st) {
+  const rows = [{ n: 'You', nw: netWorth(st), you: true, style: 'you' }];
+  for (const b of st.bots) rows.push({ n: b.n, nw: b.nw, you: false, style: b.style });
+  rows.sort((a, b) => b.nw - a.nw);
+  return rows;
+}
+const STYLE_LABEL = { you: 'Trader', index: 'Index fund', momentum: 'Trend chaser', contrarian: 'Dip buyer', degen: 'Degen', whale: 'Whale', sleeper: 'Waits for crashes', news: 'News sniper', random: 'Dartboard', dirt: 'Dirt believer' };
+
+/* ---------- badges, mood, ending ---------- */
+function unlock(st, id) {
+  if (!st.badges[id]) { st.badges[id] = st.t; st.newBadges.push(id); }
+}
+function checkBadges(st) {
+  const nw = netWorth(st);
+  if (nw > st.stats.maxNW) st.stats.maxNW = nw;
+  if (nw >= 4 * START_CASH) unlock(st, 'whale');
+  if (Object.keys(st.pos).length >= 5) unlock(st, 'sprinkles');
+  if (st.stats.liqs > 0) unlock(st, 'rekt');
+  if (st.stats.wins > 0) unlock(st, 'first_bite');
+  if (st.stats.rugged) unlock(st, 'rug_pulled');
+}
+function moodIndex(st) {
+  let a = 0;
+  for (const t of TICKERS) { const h = st.hist[t.s]; a += Math.log(h[h.length - 1] / h[Math.max(0, h.length - 1 - TPD)]); }
+  a /= TICKERS.length;
+  return Math.round(50 + 50 * Math.tanh(a / 0.03));
+}
+function moodLabel(i) { return i < 20 ? 'Panic' : i < 40 ? 'Fear' : i < 60 ? 'Neutral' : i < 80 ? 'Greed' : 'Mania'; }
+function dayOpen(st, s) { return st.hist[s][Math.min(st.hist[s].length - 1, (st.day - 1) * TPD)]; }
+function titleFor(st, mult) {
+  const k = Math.sqrt(st.days / 20);
+  const th = [[.5, 'Lava Victim'], [.9, 'Spawn Camper'], [1.15, 'Cobble Collector'], [1.6, 'Iron Grinder'], [2.5, 'Diamond Flipper'], [4, 'Netherite Whale']];
+  for (const x of th) if (mult < 1 + (x[0] - 1) * k) return x[1];
+  return 'Donut Baron';
+}
+function endSeason(st) {
+  if (st.over) return;
+  st.over = true;
+  const nw = netWorth(st);
+  const lb = leaderboard(st);
+  const rank = lb.findIndex(x => x.you) + 1;
+  const mult = nw / START_CASH;
+  st.final = { nw, rank, total: lb.length, lb, mult, title: titleFor(st, mult), trades: st.stats.trades, wins: st.stats.wins, losses: st.stats.losses, liqs: st.stats.liqs, best: st.stats.best, worst: st.stats.worst, fees: st.stats.fees };
+  if (nw > START_CASH) unlock(st, 'survivor');
+  if (rank === 1) unlock(st, 'champion');
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = { newGame, stepMarket, tradeOpen, closePos, closeAll, setExits, maxQty, quote, posView, netWorth, leaderboard, buyUpgrade, endSeason, TICKERS, TK, TPD, START_CASH, SEASONS, BADGES, SHOP, EVENTS, moodIndex, fmtMoney, fmtPrice };
+}
+
+/* ---------- original 12x12 pixel sprites ---------- */
+const SPR = {
+  DONT: { c: { o: '#5a2e1f', p: '#ff8cc4', s: '#ffe36e', t: '#6ec6ff', d: '#d99a5b' }, r: [
+    '...oooooo...', '..oppppppo..', '.opppsppppo.', 'oppppppptppo', 'oppp....pppo', 'opsp....pppo',
+    'oppp....ptpo', 'oppp....pppo', 'oppppppsppdo', '.oppppppddo.', '..odddddddo.', '...oooooo...'] },
+  SHRD: { c: { o: '#4a1442', p: '#ff6fd0', l: '#ffc2ee', d: '#c23aa0' }, r: [
+    '.......oo...', '......oplo..', '.....oplpo..', '....oplppdo.', '....oplpddo.', '...oplppddo.',
+    '...oplpdddo.', '..oplpdddo..', '..oppddddo..', '...oddddo...', '....oddo....', '.....oo.....'] },
+  COBL: { c: { o: '#2f323b', g: '#8c909c', h: '#b9bdc9', d: '#5f636f' }, r: [
+    '............', '..oooooooo..', '.ohhhhgggdo.', 'ohhhgggggddo', 'ohhggdgggggo', 'oggggdddgggo',
+    'ogggggdggdgo', 'oggdggggdddo', 'ogdddgggggdo', '.odddggggdo.', '..oooooooo..', '............'] },
+  DMND: { c: { o: '#0b3d4a', c: '#4de3f0', l: '#c9fbff', d: '#1fa5b8' }, r: [
+    '............', '...oooooo...', '..olllcccco.', '.olcccccccco', 'olccccccccdo', 'occcccccccdo',
+    '.occcccccdo.', '..occcccdo..', '...occcdo...', '....ocdo....', '.....oo.....', '............'] },
+  NTHR: { c: { o: '#1a1214', k: '#3d3236', h: '#6a5a60', e: '#ff8a2a', y: '#ffd35c' }, r: [
+    '............', '............', '..oooooooo..', '.ohhhhhhhko.', 'ohkkkkkkkkko', 'okkeekkkykko',
+    'okkkyekkekko', 'okkkkkkkkkoo', '.okkkkkkkko.', '..oooooooo..', '............', '............'] },
+  XPBT: { c: { o: '#0e4a2a', k: '#8a5a34', g: '#b8f5cf', l: '#52e07c', w: '#e9ffd8' }, r: [
+    '....kkkk....', '....oggo....', '....oggo....', '....oggo....', '...oglggo...', '..oglwlllo..',
+    '.oglwllllgo.', '.oglllllllo.', '.ogllllllgo.', '..oglllllo..', '...oggggo...', '....oooo....'] },
+  SPWN: { c: { o: '#16121c', b: '#4a4358', h: '#7d7490', f: '#ff7a1a', y: '#ffd35c' }, r: [
+    '..oooooooo..', '.ohhhhhhhho.', 'ohbbbbbbbbho', 'obo.oyyo.obo', 'obo.oyfo.obo', 'obo.ofyo.obo',
+    'obo.offo.obo', 'obo..oo..obo', 'ohbbbbbbbbho', 'ohhhhhhhhhho', '.oooooooooo.', '............'] },
+  PRLS: { c: { o: '#082b2b', d: '#0f6b5f', t: '#35d6b3', h: '#d4fff1' }, r: [
+    '....oooo....', '..oodddddo..', '.oddtttdddo.', 'oddtthhtddoo', 'odtthhdttddo', 'odttdddtdddo',
+    'odtdddtttddo', 'oddddtthtddo', '.oddddtttdo.', '..ooddddoo..', '....oooo....', '............'] },
+  TOTM: { c: { o: '#4a3410', g: '#ffc84a', l: '#fff0a6', d: '#c98a1e', e: '#2a8a4a' }, r: [
+    '...oooooo...', '..olgggggdo.', '.ogggggggdo.', '.ogeggggedo.', '.oggggggddo.', '..oggddgdo..',
+    '.oogggggdoo.', 'ogggggggggdo', 'ogddgggggddo', '.oggg..gggdo', '.ooo....ooo.', '............'] },
+  CRYS: { c: { o: '#3a1260', p: '#c16bff', l: '#f2d4ff', d: '#7a2fc4', g: '#ff8cc4' }, r: [
+    '.....oo.....', '....oplo....', '...oplppo...', '..oplpppdo..', '.oplppgppdo.', 'oplpppgpppdo',
+    '.opppggpppo.', '..opppppdo..', '...oppppo...', '....opdo....', '.....oo.....', '............'] },
+  GAPL: { c: { o: '#5a2a08', g: '#ffc84a', l: '#fff0a6', d: '#d08a1c', s: '#4cc46a', k: '#7a4a1c' }, r: [
+    '......k.....', '.....kk.ss..', '....ok.sso..', '..oooooooo..', '.olllggggdo.', 'ollggggggddo',
+    'olgggggggddo', 'oggggggggddo', 'ogggggggddo.', '.oggggggdo..', '..oogggdoo..', '....oooo....'] },
+  ELYT: { c: { o: '#2c2540', a: '#8f86b8', b: '#6a6192', h: '#c9c2ec', k: '#4a4170' }, r: [
+    '............', 'oo........oo', 'ohoo....ooho', 'ohhaooooahho', 'oahhhaaahhao', 'oaahhaahhaao',
+    'obaaaabaaabo', '.obaaabaabo.', '..obbabbbo..', '...obbbbo...', '....oooo....', '............'] },
+  DIRT: { c: { o: '#3a2412', b: '#8a5a34', d: '#5e3a1e', l: '#b5803f' }, r: [
+    '............', '....oooo....', '..oobbbboo..', '.obbblbbbbo.', 'obbdbbbbbdbo', 'obbbbbddbbbo',
+    'oblbbbbbbbbo', 'obbbbdbbbdbo', 'oobbbbblbboo', '.ooooooooooo', '............', '............'] },
+  /* interface icons */
+  market: { c: { o: '#c9a99a', g: '#58e3a0', r: '#ff6b5e', y: '#ffc65c' }, r: [
+    '............', '.........g..', '.......g.g..', '..r...gg.g..', '..r..ggg.g..', '.yr.yggg.g..',
+    '.yr.yggg.g..', 'oyoooyoooooo', '............', '............', '............', '............'] },
+  chest: { c: { o: '#3a2010', b: '#a8693a', d: '#7a4524', g: '#ffc65c' }, r: [
+    '............', '..oooooooo..', '.obbbbbbbbo.', 'obbbbbbbbbbo', 'oooooggooooo', 'obbbbggbbbbo',
+    'obdddggdddbo', 'obdddddddddo', 'obdddddddddo', '.oooooooooo.', '............', '............'] },
+  news: { c: { o: '#c9a99a', w: '#fbeee3', k: '#5a3a2e', p: '#ff8cc4' }, r: [
+    '............', '.oooooooooo.', '.owwwwwwwwo.', '.opppwkkkwo.', '.opppwwwwwo.', '.owkkkkkkwo.',
+    '.owwwwwwwwo.', '.owkkkkkkwo.', '.owwwwwwwwo.', '.oooooooooo.', '............', '............'] },
+  trophy: { c: { o: '#6a4a10', g: '#ffc65c', l: '#fff0a6', d: '#c98a1e' }, r: [
+    '............', '.oooooooooo.', 'oglllgggggdo', 'ogllgggggddo', '.oglggggddo.', '..ogggggdo..',
+    '...oggddo...', '....ogdo....', '....ogdo....', '...oggddo...', '..oooooooo..', '............'] },
+  bag: { c: { o: '#3a2a10', p: '#ff8cc4', d: '#c23aa0', y: '#ffe36e' }, r: [
+    '............', '....oooo....', '...o....o...', '...o....o...', '..oooooooo..', '.opppppppdo.',
+    '.opppyyppdo.', '.opppyyppdo.', '.opppppppdo.', '.oddddddddo.', '..oooooooo..', '............'] }
+};
+function spriteSVG(id, extra) {
+  const sp = SPR[id];
+  if (!sp) return '';
+  let out = '';
+  sp.r.forEach((row, y) => {
+    let x = 0;
+    while (x < row.length) {
+      const ch = row[x];
+      if (ch === '.') { x++; continue; }
+      let e = x;
+      while (e < row.length && row[e] === ch) e++;
+      out += '<rect x="' + x + '" y="' + y + '" width="' + (e - x) + '" height="1" fill="' + (sp.c[ch] || '#f0f') + '"/>';
+      x = e;
+    }
+  });
+  return '<svg class="spr ' + (extra || '') + '" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">' + out + '</svg>';
+}
+if (typeof module !== 'undefined') module.exports.SPR = SPR;
+
+/* ================= UI ================= */
+const $ = (q, el) => (el || document).querySelector(q);
+const $$ = (q, el) => Array.from((el || document).querySelectorAll(q));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function lsGet(k, d) { try { const v = localStorage.getItem('donutstocks.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+function lsSet(k, v) { try { localStorage.setItem('donutstocks.' + k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } }
+
+const UI = {
+  st: null, speed: 1, paused: true, tab: 'market', sel: 'DONT', filter: 'All', range: 'DAY', timer: 0,
+  tk: { act: 'buy', qty: 0, lev: 1, sl: 0, tp: 0 }, sound: lsGet('sound', true), lastNid: 0, unread: 0,
+  rows: {}, season: lsGet('season', 'standard'), seedMode: 'random', seedStr: '', chestSig: '', shopSig: '', tkSig: '', open: false,
+  reduce: window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches
+};
+const isDesk = () => window.matchMedia('(min-width: 1000px)').matches;
+const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+/* ---------- sound ---------- */
+let AC = null;
+function actx() {
+  if (!UI.sound) return null;
+  try {
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === 'suspended') AC.resume();
+    return AC;
+  } catch (e) { return null; }
+}
+function blip(f, d, type, vol, delay, to) {
+  const a = actx();
+  if (!a) return;
+  try {
+    const t0 = a.currentTime + (delay || 0), o = a.createOscillator(), g = a.createGain();
+    o.type = type || 'square'; o.frequency.setValueAtTime(f, t0);
+    if (to) o.frequency.exponentialRampToValueAtTime(to, t0 + d);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol || 0.05, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+    o.connect(g); g.connect(a.destination); o.start(t0); o.stop(t0 + d + 0.02);
+  } catch (e) { /* audio unavailable */ }
+}
+const SFX = {
+  buy() { blip(520, .08, 'square', .045); blip(780, .1, 'square', .045, .07); },
+  sell() { blip(880, .07, 'square', .045); blip(1320, .12, 'square', .04, .06); },
+  news() { blip(660, .09, 'triangle', .07); blip(990, .14, 'triangle', .06, .09); },
+  rumor() { blip(440, .08, 'triangle', .06); blip(554, .08, 'triangle', .06, .08); },
+  bad() { blip(220, .25, 'sawtooth', .06, 0, 70); },
+  badge() { [523, 659, 784, 1047].forEach((f, i) => blip(f, .12, 'square', .045, i * .08)); },
+  end() { [392, 523, 659, 784, 1047].forEach((f, i) => blip(f, .16, 'square', .05, i * .11)); },
+  click() { blip(600, .04, 'square', .03); }
+};
+
+/* ---------- toasts ---------- */
+function toast(o) {
+  const box = $('#toasts');
+  const el = document.createElement('div');
+  el.className = 'toast nb ' + (o.cls || '') + (o.onclick ? ' click' : '');
+  el.innerHTML = (o.icon ? spriteSVG(o.icon) : '') + '<div><b>' + esc(o.title) + '</b>' + (o.sub ? '<span>' + esc(o.sub) + '</span>' : '') + '</div>';
+  if (o.onclick) el.addEventListener('click', () => { o.onclick(); el.remove(); });
+  box.appendChild(el);
+  while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => el.remove(), o.ms || 4200);
+}
+function flash(el, up) {
+  if (UI.reduce || !el || !el.animate) return;
+  el.animate([{ backgroundColor: up ? 'rgba(88,227,160,.35)' : 'rgba(255,107,94,.35)' }, { backgroundColor: 'rgba(0,0,0,0)' }], { duration: 700 });
+}
+
+/* ---------- charts ---------- */
+function fitCanvas(cv) {
+  const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.max(2, Math.round(r.width * dpr)), h = Math.max(2, Math.round(r.height * dpr));
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const c = cv.getContext('2d');
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { c, w: r.width, h: r.height };
+}
+function niceLabel(p) { return p >= 1000 ? Math.round(p).toLocaleString('en-US') : p >= 100 ? p.toFixed(1) : p.toFixed(2); }
+function drawPriceChart(cv, s) {
+  const st = UI.st;
+  const { c, w, h } = fitCanvas(cv);
+  const all = st.hist[s];
+  const n = UI.range === 'DAY' ? TPD + 1 : UI.range === 'WEEK' ? TPD * 5 + 1 : all.length;
+  const start = Math.max(0, all.length - Math.max(n, 8));
+  const d = all.slice(start);
+  const pv = posView(st, s);
+  let lo = Math.min.apply(null, d), hi = Math.max.apply(null, d);
+  const extras = [];
+  if (pv) { extras.push(pv.entry); if (pv.liq > 0) extras.push(pv.liq); if (pv.sl) extras.push(pv.sl); if (pv.tp) extras.push(pv.tp); }
+  extras.forEach(x => { if (x > lo * 0.6 && x < hi * 1.6) { lo = Math.min(lo, x); hi = Math.max(hi, x); } });
+  const pad = (hi - lo) * 0.1 || hi * 0.01;
+  lo -= pad; hi += pad;
+  const L = 6, R = 52, T = 14, B = 8, pw = w - L - R, ph = h - T - B;
+  const X = i => L + (d.length <= 1 ? 0 : i / (d.length - 1)) * pw, Y = p => T + (1 - (p - lo) / (hi - lo)) * ph;
+  c.clearRect(0, 0, w, h);
+  c.font = '500 10px Inter, sans-serif'; c.textBaseline = 'middle';
+  c.strokeStyle = cssv('--line'); c.fillStyle = cssv('--ink3'); c.lineWidth = 1;
+  for (let k = 0; k < 4; k++) {
+    const p = lo + (hi - lo) * k / 3, y = Math.round(Y(p)) + .5;
+    c.beginPath(); c.moveTo(L, y); c.lineTo(w - R, y); c.stroke();
+    c.fillText(niceLabel(p), w - R + 6, y);
+  }
+  for (let i = 0; i < d.length; i++) {
+    if ((start + i) % TPD === 0 && i > 0) { const x = Math.round(X(i)) + .5; c.beginPath(); c.moveTo(x, T); c.lineTo(x, h - B); c.stroke(); }
+  }
+  const up = d[d.length - 1] >= d[0], col = up ? cssv('--up') : cssv('--down');
+  c.beginPath();
+  d.forEach((p, i) => { i ? c.lineTo(X(i), Y(p)) : c.moveTo(X(i), Y(p)); });
+  c.lineTo(X(d.length - 1), h - B); c.lineTo(X(0), h - B); c.closePath();
+  const gr = c.createLinearGradient(0, T, 0, h - B);
+  gr.addColorStop(0, up ? 'rgba(88,227,160,.28)' : 'rgba(255,107,94,.28)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  c.fillStyle = gr; c.fill();
+  c.beginPath();
+  d.forEach((p, i) => { i ? c.lineTo(X(i), Y(p)) : c.moveTo(X(i), Y(p)); });
+  c.strokeStyle = col; c.lineWidth = 2; c.lineJoin = 'round'; c.stroke();
+  const line = (p, color, label) => {
+    if (p < lo || p > hi) return;
+    const y = Math.round(Y(p)) + .5;
+    c.setLineDash([5, 4]); c.strokeStyle = color; c.lineWidth = 1; c.beginPath(); c.moveTo(L, y); c.lineTo(w - R, y); c.stroke(); c.setLineDash([]);
+    c.fillStyle = color; c.fillText(label, L + 4, y - 7);
+  };
+  if (pv) { line(pv.entry, cssv('--gold'), 'ENTRY'); if (pv.liq > 0) line(pv.liq, cssv('--down'), 'LIQUIDATION'); if (pv.sl) line(pv.sl, cssv('--down'), 'STOP'); if (pv.tp) line(pv.tp, cssv('--up'), 'TARGET'); }
+  const lastP = d[d.length - 1], ly = Y(lastP);
+  c.fillStyle = col; c.fillRect(w - R + 1, ly - 8, R - 2, 16);
+  c.fillStyle = '#10100c'; c.font = '700 10px Inter, sans-serif'; c.fillText(niceLabel(lastP), w - R + 5, ly + 1);
+  c.beginPath(); c.arc(X(d.length - 1), ly, 3.5, 0, 7); c.fillStyle = col; c.fill();
+  for (const nw of st.feed) {
+    if (nw.kind === 'flavor' || nw.kind === 'sys' || !((nw.tks && nw.tks.indexOf(s) >= 0) || nw.mkt)) continue;
+    const i = nw.t - start;
+    if (i < 0 || i >= d.length) continue;
+    c.fillStyle = nw.kind === 'breaking' ? cssv('--down') : nw.kind === 'rumor' ? cssv('--lemon') : cssv('--lilac');
+    c.fillRect(Math.round(X(i)) - 3, T - 12, 6, 6);
+  }
+}
+function drawEquity(cv) {
+  const st = UI.st, { c, w, h } = fitCanvas(cv), d = st.nwHist;
+  const lo = Math.min(START_CASH, Math.min.apply(null, d)) * .98, hi = Math.max(START_CASH, Math.max.apply(null, d)) * 1.02;
+  const X = i => (d.length <= 1 ? 0 : i / (d.length - 1)) * (w - 4) + 2, Y = p => 6 + (1 - (p - lo) / (hi - lo)) * (h - 12);
+  c.clearRect(0, 0, w, h);
+  c.setLineDash([4, 4]); c.strokeStyle = cssv('--ink3'); c.lineWidth = 1; c.beginPath(); c.moveTo(0, Y(START_CASH)); c.lineTo(w, Y(START_CASH)); c.stroke(); c.setLineDash([]);
+  const col = d[d.length - 1] >= START_CASH ? cssv('--up') : cssv('--down');
+  c.beginPath(); d.forEach((p, i) => { i ? c.lineTo(X(i), Y(p)) : c.moveTo(X(i), Y(p)); });
+  c.strokeStyle = col; c.lineWidth = 2; c.lineJoin = 'round'; c.stroke();
+}
+
+/* ---------- market list ---------- */
+function posTag(s) {
+  const p = UI.st.pos[s];
+  if (!p) return '';
+  return (p.qty > 0 ? 'LONG' : 'SHORT') + (p.lev > 1 ? ' x' + p.lev : '');
+}
+function buildMarket() {
+  const chips = ['All'].concat(SECTORS, ['Held']);
+  $('#mktFilter').innerHTML = chips.map(f => '<button type="button" class="chip nb' + (f === UI.filter ? ' on' : '') + '" data-filter="' + f + '">' + f + '</button>').join('');
+  const list = TICKERS.filter(t => UI.filter === 'All' || (UI.filter === 'Held' ? UI.st.pos[t.s] : t.sec === UI.filter));
+  $('#mktList').innerHTML = list.length ? list.map(t =>
+    '<button class="row" type="button" data-s="' + t.s + '"><span class="ico">' + spriteSVG(t.s) + '</span><span class="nm"><b>' + t.s + '<span class="hold" hidden></span></b><small>' + t.n + '</small></span>' +
+    '<svg class="spark" viewBox="0 0 60 26" preserveAspectRatio="none" aria-hidden="true"><polyline points=""/></svg><span class="px"><b class="num"></b><small class="num"></small></span></button>').join('')
+    : '<div class="empty">Nothing here yet. Open a position and it shows up in this list.</div>';
+  UI.rows = {};
+  $$('#mktList .row').forEach(el => {
+    const s = el.dataset.s;
+    UI.rows[s] = { el, price: $('.px b', el), chg: $('.px small', el), line: $('polyline', el), hold: $('.hold', el), last: 0 };
+  });
+  updateMarket(true);
+}
+function updateMarket(force) {
+  const st = UI.st;
+  for (const s in UI.rows) {
+    const r = UI.rows[s], p = st.prices[s], open = dayOpen(st, s), ch = p / open - 1;
+    if (force || p !== r.last) {
+      r.price.textContent = fmtPrice(p);
+      if (!force && r.last) flash(r.price, p > r.last);
+      r.last = p;
+    }
+    r.chg.textContent = fmtPct(ch);
+    r.chg.className = 'num ' + (ch >= 0 ? 'up' : 'down');
+    const h = st.hist[s], w = h.slice(-TPD * 3), lo = Math.min.apply(null, w), hi = Math.max.apply(null, w), span = (hi - lo) || 1;
+    r.line.setAttribute('points', w.map((v, i) => (i / Math.max(1, w.length - 1) * 60).toFixed(1) + ',' + (24 - (v - lo) / span * 22).toFixed(1)).join(' '));
+    r.line.style.setProperty('--sc', w[w.length - 1] >= w[0] ? 'var(--up)' : 'var(--down)');
+    const tag = posTag(s);
+    r.hold.hidden = !tag; r.hold.textContent = tag;
+    r.el.classList.toggle('sel', s === UI.sel && (isDesk() || UI.open));
+  }
+  $('#mktSub').textContent = 'Mood: ' + moodLabel(moodIndex(st));
+}
+
+/* ---------- detail + trade ticket ---------- */
+function stars(n, of) { return '★'.repeat(n) + '☆'.repeat(of - n); }
+function initDetail() { buildDetail(); }
+function openDetail(s) {
+  UI.sel = s; UI.open = true; UI.tk.qty = 0;
+  const p = UI.st.pos[s];
+  UI.tk.act = p && p.qty < 0 ? 'short' : 'buy';
+  buildDetail();
+  const d = $('#p-detail');
+  d.classList.add('open'); d.scrollTop = 0;
+  updateMarket(true);
+}
+function closeDetail() { UI.open = false; $('#p-detail').classList.remove('open'); updateMarket(true); }
+function buildDetail() {
+  const s = UI.sel, t = TK[s];
+  $('#detailBody').innerHTML =
+    '<div class="gut wrapx" style="padding-left:0;padding-right:0"><div class="dhead"><button class="back nb" type="button" id="dBack" aria-label="Back to the market">&lsaquo;</button>' +
+    '<span class="ico">' + spriteSVG(s) + '</span><div><h2>' + t.n + '</h2><div class="sub">' + s + ' &middot; ' + t.sec + ' &middot; risk ' + stars(t.risk, 5) + '</div></div>' +
+    '<div class="pr"><b class="num" id="dPrice"></b><small class="num" id="dChg"></small></div></div>' +
+    '<div class="panel nb"><div class="chips" id="rangeChips"></div><div class="chart nb"><canvas id="dChart" role="img" aria-label="Price chart for ' + t.n + '"></canvas></div><div class="kv" id="dKv"></div><p class="desc">' + t.tag + '</p></div>' +
+    '<div id="dPos"></div><div class="panel nb" id="ticket"></div></div>';
+  buildRange();
+  buildTicket();
+  updateDetail();
+}
+function buildRange() {
+  $('#rangeChips').innerHTML = [['DAY', '1 day'], ['WEEK', '5 days'], ['ALL', 'Season']].map(r =>
+    '<button type="button" class="chip nb' + (UI.range === r[0] ? ' on' : '') + '" data-range="' + r[0] + '">' + r[1] + '</button>').join('');
+}
+function updateDetail() {
+  const st = UI.st, s = UI.sel;
+  if (!$('#dPrice')) return;
+  const p = st.prices[s], open = dayOpen(st, s), ch = p / open - 1, h = st.hist[s], day = h.slice(Math.max(0, h.length - TPD - 1));
+  $('#dPrice').textContent = fmtPrice(p);
+  const dc = $('#dChg'); dc.textContent = fmtPct(ch) + ' today'; dc.className = 'num ' + (ch >= 0 ? 'up' : 'down');
+  const sc = p / h[0] - 1;
+  $('#dKv').innerHTML = '<div><span class="lbl">Day high</span><b class="num">' + fmtPrice(Math.max.apply(null, day)) + '</b></div><div><span class="lbl">Day low</span><b class="num">' + fmtPrice(Math.min.apply(null, day)) + '</b></div>' +
+    '<div><span class="lbl">Season</span><b class="num ' + (sc >= 0 ? 'up' : 'down') + '">' + fmtPct(sc) + '</b></div><div><span class="lbl">Depth</span><b class="num" title="Order size that moves the price 1%">' + fmtMoney(TK[s].depth) + '</b></div>';
+  drawPriceChart($('#dChart'), s);
+  const v = posView(st, s), box = $('#dPos');
+  if (!v) box.innerHTML = '';
+  else box.innerHTML = '<div class="posbox nb"><div class="top"><b>' + (v.dir > 0 ? 'Long' : 'Short') + ' ' + fmtQty(v.qty) + (v.lev > 1 ? ' x' + v.lev : '') + '</b><b class="num ' + (v.pnl >= 0 ? 'up' : 'down') + '">' + fmtMoney(v.pnl, true) + ' (' + fmtPct(v.pct) + ')</b></div>' +
+    '<div class="kv"><div><span class="lbl">Entry</span><b class="num">' + fmtPrice(v.entry) + '</b></div><div><span class="lbl">Value</span><b class="num">' + fmtMoney(v.value) + '</b></div>' +
+    '<div><span class="lbl">Liquidation</span><b class="num ' + (v.liq > 0 ? 'down' : 'mute') + '">' + (v.liq > 0 ? fmtPrice(v.liq) : 'None') + '</b></div>' +
+    (v.sl ? '<div><span class="lbl">Stop</span><b class="num">' + fmtPrice(v.sl) + '</b></div>' : '') + (v.tp ? '<div><span class="lbl">Target</span><b class="num">' + fmtPrice(v.tp) + '</b></div>' : '') + '</div></div>';
+  updateEst();
+}
+function actsFor(s) {
+  const p = UI.st.pos[s];
+  if (!p) return [['buy', 'Buy', 'buy'], ['short', 'Short', 'sell']];
+  return p.qty > 0 ? [['buy', 'Buy more', 'buy'], ['sell', 'Sell', 'sell']] : [['short', 'Short more', 'sell'], ['cover', 'Cover', 'buy']];
+}
+function buildTicket() {
+  const st = UI.st, s = UI.sel, pos = st.pos[s], A = UI.tk.act, open = A === 'buy' || A === 'short';
+  const valid = actsFor(s).map(a => a[0]);
+  if (valid.indexOf(A) < 0) UI.tk.act = valid[0];
+  const act = UI.tk.act, isOpen = act === 'buy' || act === 'short';
+  const qc = isOpen ? [['1', 'n', 1], ['10', 'n', 10], ['100', 'n', 100], ['25%', 'p', .25], ['50%', 'p', .5], ['Max', 'p', 1]] : [['25%', 'p', .25], ['50%', 'p', .5], ['75%', 'p', .75], ['All', 'p', 1]];
+  let h = '<div class="seg">' + actsFor(s).map(a => '<button type="button" class="chip nb ' + a[2] + (act === a[0] ? ' on' : '') + '" data-act="' + a[0] + '">' + a[1] + '</button>').join('') + '</div>';
+  h += '<div class="field"><span class="lbl">Quantity</span><div class="qty"><input id="qtyIn" class="nb" type="text" inputmode="numeric" autocomplete="off" aria-label="Quantity" placeholder="0" value="' + (UI.tk.qty || '') + '"></div>' +
+    '<div class="chips" id="qtyChips">' + qc.map(c => '<button type="button" class="chip nb" data-q' + c[1] + '="' + c[2] + '">' + c[0] + '</button>').join('') + '</div></div>';
+  if (isOpen) {
+    if (pos) h += '<div class="field"><span class="lbl">Leverage</span><span class="mute">x' + pos.lev + ' (fixed while this position is open)</span></div>';
+    else h += '<div class="field"><span class="lbl">Leverage</span><div class="chips">' + [1, 2, 3, 5, 10].map(l => '<button type="button" class="chip nb' + (UI.tk.lev === l ? ' on' : '') + (levAllowed(st, l) ? '' : ' lock') + '" data-lev="' + l + '">x' + l + '</button>').join('') + '</div>' +
+      (UI.tk.lev > 1 ? '<span class="warn">A move of ' + (100 * (1 / UI.tk.lev - MAINT)).toFixed(0) + '% against you wipes this position out.</span>' : '') + '</div>';
+    h += '<details class="more"' + (UI.tk.exitOpen || UI.tk.sl || UI.tk.tp ? ' open' : '') + '><summary>Auto-exit orders</summary><div class="field"><span class="lbl">Stop-loss</span><div class="chips">' + [[0, 'Off'], [.05, '5%'], [.1, '10%'], [.2, '20%']].map(x => '<button type="button" class="chip nb' + (UI.tk.sl === x[0] ? ' on' : '') + '" data-sl="' + x[0] + '">' + x[1] + '</button>').join('') + '</div></div>' +
+      '<div class="field"><span class="lbl">Take-profit</span><div class="chips">' + [[0, 'Off'], [.1, '10%'], [.2, '20%'], [.4, '40%']].map(x => '<button type="button" class="chip nb' + (UI.tk.tp === x[0] ? ' on' : '') + '" data-tp="' + x[0] + '">' + x[1] + '</button>').join('') +
+      (pos ? '<button type="button" class="chip nb" data-do="exits">Apply to position</button>' : '') + '</div></div></details>';
+  }
+  h += '<div class="est nb" id="est"></div><p class="warn" id="tkMsg" hidden></p><button class="btn block ' + (act === 'buy' || act === 'cover' ? 'up' : 'down') + '" id="goBtn" type="button" data-do="go"></button>';
+  $('#ticket').innerHTML = h;
+  updateEst();
+}
+const tkQty = () => Math.max(0, Math.floor(UI.tk.qty || 0));
+function estRow(a, b) { return '<div><span>' + a + '</span><span class="num">' + b + '</span></div>'; }
+function updateEst() {
+  const est = $('#est'), go = $('#goBtn');
+  if (!est || !go) return;
+  const st = UI.st, s = UI.sel, A = UI.tk.act, q = tkQty(), pos = st.pos[s], isOpen = A === 'buy' || A === 'short';
+  let rows = '', ok = q >= 1, label = '', msg = '';
+  if (isOpen) {
+    const dir = A === 'buy' ? 1 : -1, lev = pos ? pos.lev : UI.tk.lev, mx = maxQty(st, s, dir, lev);
+    const z = quote(st, s, dir > 0 ? 'buy' : 'sell', Math.max(q, 1), lev);
+    if (q > mx) { ok = false; msg = mx > 0 ? 'You can afford up to ' + fmtQty(mx) + '.' : 'Not enough cash for this.'; }
+    if (!levAllowed(st, lev)) { ok = false; msg = 'Buy the Degen pass in the Shop to use x' + lev + '.'; }
+    rows = estRow('Fill price', fmtPrice(z.px) + ' <small class="mute">(' + (dir > 0 ? '+' : '-') + (z.imp * 100).toFixed(2) + '% slippage)</small>') + estRow('Position value', fmtMoney(z.notional)) + estRow('You pay now', fmtMoney(z.margin + z.fee)) + estRow('Auction fee', fmtMoney(z.fee));
+    if (!pos && (lev > 1 || dir < 0)) {
+      const liq = dir > 0 ? (z.px - z.margin / Math.max(q, 1)) / (1 - MAINT) : (z.margin / Math.max(q, 1) + z.px) / (1 + MAINT);
+      rows += estRow('Liquidation price', '<span class="down">' + (liq > 0 ? fmtPrice(liq) : 'None') + '</span>');
+    }
+    label = (A === 'buy' ? 'Buy ' : 'Short ') + fmtQty(q) + ' ' + s + (lev > 1 ? ' x' + lev : '');
+  } else {
+    const a = pos ? Math.abs(pos.qty) : 0, cq = Math.min(Math.max(q, 1), a), dir = pos && pos.qty > 0 ? 1 : -1;
+    const z = quote(st, s, A === 'sell' ? 'sell' : 'buy', cq, 1), f = a ? cq / a : 0;
+    const proceeds = pos ? pos.margin * f + dir * cq * (z.px - pos.entry) - z.fee : 0, pnl = pos ? proceeds - pos.cost * f : 0;
+    rows = estRow('Fill price', fmtPrice(z.px) + ' <small class="mute">(' + (dir > 0 ? '-' : '+') + (z.imp * 100).toFixed(2) + '% slippage)</small>') + estRow('You receive', fmtMoney(proceeds)) + estRow('Result', '<span class="' + (pnl >= 0 ? 'up' : 'down') + '">' + fmtMoney(pnl, true) + '</span>') + estRow('Auction fee', fmtMoney(z.fee));
+    if (q > a) msg = 'You hold ' + fmtQty(a) + '. That is the most you can close.';
+    label = (A === 'sell' ? 'Sell ' : 'Cover ') + fmtQty(Math.min(q, a)) + ' ' + s;
+  }
+  est.innerHTML = rows;
+  go.disabled = !ok;
+  go.textContent = q >= 1 ? label : 'Enter a quantity';
+  const m = $('#tkMsg'); m.textContent = msg; m.hidden = !msg;
+}
+function setQty(n) {
+  UI.tk.qty = Math.max(0, Math.floor(n));
+  const i = $('#qtyIn');
+  if (i) i.value = UI.tk.qty || '';
+  updateEst();
+}
+function qtyFromChip(el) {
+  const st = UI.st, s = UI.sel, pos = st.pos[s], A = UI.tk.act;
+  if (el.dataset.qn) return +el.dataset.qn;
+  const pct = +el.dataset.qp;
+  if (A === 'buy' || A === 'short') return Math.max(1, Math.floor(maxQty(st, s, A === 'buy' ? 1 : -1, pos ? pos.lev : UI.tk.lev) * pct));
+  return Math.max(1, Math.floor(Math.abs(pos ? pos.qty : 0) * pct));
+}
+function doTrade() {
+  const st = UI.st, s = UI.sel, A = UI.tk.act, q = tkQty(), pos = st.pos[s];
+  let r;
+  if (A === 'buy' || A === 'short') r = runAct({ k: 'open', s, dir: A === 'buy' ? 1 : -1, qty: q, lev: pos ? pos.lev : UI.tk.lev, sl: UI.tk.sl, tp: UI.tk.tp });
+  else r = runAct({ k: 'close', s, qty: q });
+  if (!r.ok) { toast({ cls: 'bad', title: r.msg }); SFX.bad(); return; }
+  if (A === 'buy' || A === 'short') {
+    SFX.buy();
+    toast({ cls: 'good', icon: s, title: (A === 'buy' ? 'Bought ' : 'Shorted ') + fmtQty(r.qty) + ' ' + s, sub: 'Filled at ' + fmtPrice(r.px) + '. Fee ' + fmtMoney(r.fee) + '.', ms: 2600 });
+  } else {
+    SFX.sell();
+    toast({ cls: r.pnl >= 0 ? 'good' : 'bad', icon: s, title: (A === 'sell' ? 'Sold ' : 'Covered ') + s + ': ' + fmtMoney(r.pnl, true), sub: 'Filled at ' + fmtPrice(r.px) + '.', ms: 2800 });
+  }
+  UI.tk.qty = 0;
+  afterTrade();
+}
+function afterTrade() {
+  const st = UI.st;
+  if (!st.pos[UI.sel]) UI.tk.act = 'buy';
+  buildTicket(); updateHUD(); updateMarket(true); updateDetail(); renderVisible(true); announceBadges();
+}
+
+/* ---------- HUD, tabs, panels ---------- */
+function updateHUD() {
+  const st = UI.st, nw = netWorth(st), ch = nw / START_CASH - 1;
+  $('#nwVal').textContent = fmtMoney(nw);
+  const sub = $('#nwSub');
+  sub.textContent = fmtPct(ch) + ' this season'; sub.className = 'num ' + (ch >= 0 ? 'up' : 'down');
+  $('#cashVal').textContent = fmtMoney(st.cash);
+  $('#cashSub').textContent = fmtMoney(nw - st.cash) + ' in items';
+  const lb = leaderboard(st), rk = lb.findIndex(r => r.you) + 1;
+  $('#rankVal').textContent = '#' + rk;
+  $('#rankSub').textContent = 'of ' + lb.length;
+  $('#dayLbl').textContent = 'Day ' + st.day + ' of ' + st.days;
+  $('#dayBar').style.width = (st.t / (st.days * TPD) * 100).toFixed(1) + '%';
+  const mi = moodIndex(st), mood = $('#mood');
+  $('span', mood).textContent = moodLabel(mi);
+  mood.style.setProperty('--mc', mi < 40 ? 'var(--down)' : mi >= 60 ? 'var(--up)' : 'var(--ink3)');
+}
+function updateDot() {
+  const d = $('#newsDot');
+  d.hidden = !UI.unread || UI.tab === 'news';
+  d.textContent = UI.unread > 9 ? '9+' : UI.unread;
+}
+function setTab(t) {
+  if (isDesk() && t === 'market') t = 'chest';
+  UI.tab = t;
+  $$('#grid > section').forEach(el => { const id = el.id.slice(2); if (id !== 'detail') el.classList.toggle('on', id === t); });
+  $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  if (t === 'news') { UI.unread = 0; renderNews(); }
+  updateDot();
+  if (t !== 'market' && UI.open && !isDesk()) closeDetail();
+  renderVisible(true);
+  window.scrollTo(0, 0);
+}
+function renderVisible(force) {
+  const t = UI.tab;
+  if (t === 'chest') renderChest(force);
+  else if (t === 'ranks') renderRanks();
+  else if (t === 'shop') renderShop(force);
+}
+const setF = (f, txt, cls) => {
+  const e = $('[data-f="' + f + '"]');
+  if (e) { e.textContent = txt; if (cls !== undefined) e.className = 'num ' + cls; }
+};
+
+/* chest */
+function cardHTML(s) {
+  const v = posView(UI.st, s);
+  return '<div class="pcard nb" data-s="' + s + '"><div class="t"><span class="ico">' + spriteSVG(s) + '</span><div><b>' + s + '</b><span class="tag ' + (v.dir > 0 ? 'pos' : 'neg') + '">' + (v.dir > 0 ? 'Long' : 'Short') + (v.lev > 1 ? ' x' + v.lev : '') + '</span> <small class="mute">' + fmtQty(v.qty) + ' items</small></div>' +
+    '<div class="r"><b class="num" data-f="pnl:' + s + '"></b><small class="num" data-f="pct:' + s + '"></small></div></div>' +
+    '<div class="g"><div><span class="lbl">Entry</span><b class="num">' + fmtPrice(v.entry) + '</b></div><div><span class="lbl">Now</span><b class="num" data-f="now:' + s + '"></b></div><div><span class="lbl">Liquidation</span><b class="num" data-f="liq:' + s + '"></b></div></div>' +
+    '<div class="acts"><button class="btn sm ghost" type="button" data-open="' + s + '">Trade</button><button class="btn sm ghost" type="button" data-half="' + s + '">Close half</button><button class="btn sm down" type="button" data-close="' + s + '">Close all</button></div></div>';
+}
+function renderChest(force) {
+  const st = UI.st, keys = Object.keys(st.pos);
+  const sig = keys.map(k => k + ':' + st.pos[k].qty + ':' + (st.pos[k].sl ? 1 : 0) + (st.pos[k].tp ? 1 : 0)).join('|') + '#' + st.closed.length;
+  if (force || sig !== UI.chestSig || !$('#chestBody .sum')) {
+    UI.chestSig = sig;
+    let h = '<div class="panel nb"><div class="sum"><div><span class="lbl">Cash</span><b class="num" data-f="cash"></b></div><div><span class="lbl">In items</span><b class="num" data-f="items"></b></div><div><span class="lbl">Open P/L</span><b class="num" data-f="open"></b></div></div>' +
+      '<div class="lbl" style="margin-bottom:6px">Net worth this season</div><div class="plot nb"><canvas id="eqChart" role="img" aria-label="Net worth over the season"></canvas></div></div>';
+    if (!keys.length) h += '<div class="panel nb"><div class="empty">' + spriteSVG('chest') + '<b>Your chest is empty</b><span>Pick an item in the market and buy it. Open positions show up here with live profit and loss.</span><button class="btn sm" type="button" data-tabgo="market">Browse the market</button></div></div>';
+    else h += keys.map(cardHTML).join('');
+    if (st.closed.length) h += '<div class="panel nb"><h3 style="margin-bottom:8px">Recent trades</h3><div class="hist">' + st.closed.slice(0, 8).map(c =>
+      '<div><span>' + (c.dir > 0 ? 'Long ' : 'Short ') + c.s + (c.why !== 'manual' ? ' <small class="mute">(' + c.why + ')</small>' : '') + '</span><b class="num ' + (c.pnl >= 0 ? 'up' : 'down') + '">' + fmtMoney(c.pnl, true) + '</b></div>').join('') + '</div></div>';
+    $('#chestBody').innerHTML = h;
+  }
+  let items = 0, open = 0;
+  for (const s of keys) {
+    const v = posView(st, s);
+    items += v.eq; open += v.pnl;
+    setF('pnl:' + s, fmtMoney(v.pnl, true), v.pnl >= 0 ? 'up' : 'down');
+    setF('pct:' + s, fmtPct(v.pct), v.pnl >= 0 ? 'up' : 'down');
+    setF('now:' + s, fmtPrice(st.prices[s]));
+    setF('liq:' + s, v.liq > 0 ? fmtPrice(v.liq) : 'None');
+  }
+  setF('cash', fmtMoney(st.cash)); setF('items', fmtMoney(items)); setF('open', fmtMoney(open, true), open >= 0 ? 'up' : 'down');
+  $('#chestSub').textContent = keys.length + (keys.length === 1 ? ' position' : ' positions');
+  const cv = $('#eqChart');
+  if (cv) drawEquity(cv);
+}
+
+/* news */
+function newsCard(n) {
+  const label = { breaking: 'Breaking', rumor: 'Rumor', debunk: 'Debunked', sys: 'Update', flavor: 'Chatter' }[n.kind] || 'News';
+  let src = '';
+  if (n.kind === 'rumor') src = '<span>' + esc(n.src) + '</span>' + (UI.st.flags.insider ? '<b class="gold">' + Math.round(n.rel * 100) + '% likely true</b>' : '<span class="stars" title="Source reliability">' + stars(n.stars, 4) + '</span>');
+  const tks = (n.tks || []).slice(0, 6).map(s => '<button type="button" class="tkb nb" data-open="' + s + '">' + s + '</button>').join('') + (n.mkt ? '<span class="tkb nb" style="color:var(--ink2)">Whole market</span>' : '');
+  return '<article class="nitem nb ' + n.kind + '"><div class="hd"><span class="tag ' + n.kind + '">' + label + '</span><span>Day ' + n.day + '</span>' + src + '</div><h3>' + esc(n.h) + '</h3>' + (n.b ? '<p>' + esc(n.b) + '</p>' : '') + (tks ? '<div class="tk">' + tks + '</div>' : '') + '</article>';
+}
+function renderNews() {
+  const st = UI.st;
+  $('#newsBody').innerHTML = '<p class="desc" style="margin:0 3px 12px">Breaking news is always real. Stars show how far to trust a rumor: staff leaks are usually right, viral clips usually are not.</p>' + st.feed.map(newsCard).join('');
+}
+
+/* ranks + shop */
+function renderRanks() {
+  const st = UI.st, lb = leaderboard(st), me = lb.findIndex(r => r.you);
+  let h = '<div class="panel nb"><div class="lb">' + lb.map((r, i) =>
+    '<div class="r' + (r.you ? ' me' : '') + '"><span class="n">' + (i + 1) + '</span><div class="who"><b>' + esc(r.n) + '</b><small>' + (STYLE_LABEL[r.style] || '') + '</small></div><div class="v"><b class="num">' + fmtMoney(r.nw) + '</b><small class="num ' + (r.nw >= START_CASH ? 'up' : 'down') + '">' + fmtPct(r.nw / START_CASH - 1) + '</small></div></div>').join('') + '</div></div>';
+  const saved = lsGet('badges', {});
+  h += '<div class="panel nb"><h3 style="margin-bottom:10px">Badges</h3><div class="bgrid">' + BADGES.map(b => '<div class="bdg nb' + (saved[b.id] || st.badges[b.id] ? ' got' : '') + '"><b>' + b.n + '</b><span>' + b.d + '</span></div>').join('') + '</div></div>';
+  $('#ranksBody').innerHTML = h;
+  $('#ranksSub').textContent = 'You are #' + (me + 1) + ' of ' + lb.length;
+}
+function renderShop(force) {
+  const st = UI.st, sig = SHOP.map(u => st.flags[u.id] ? 2 : st.cash >= u.cost ? 1 : 0).join('');
+  if (!force && sig === UI.shopSig && $('#shopBody .sitem')) return;
+  UI.shopSig = sig;
+  $('#shopBody').innerHTML = '<div class="shop">' + SHOP.map(u => {
+    const own = st.flags[u.id];
+    return '<div class="sitem nb' + (own ? ' owned' : '') + '"><div><h3>' + u.n + '</h3><p>' + u.d + '</p></div><button type="button" class="btn sm gold" data-buy="' + u.id + '"' + (own || st.cash < u.cost ? ' disabled' : '') + '>' + (own ? 'Owned' : fmtMoney(u.cost)) + '</button></div>';
+  }).join('') + '</div><p class="desc" style="margin:4px 3px">Upgrades come out of your trading cash, so buy them when they will pay for themselves.</p>';
+}
+function announceBadges() {
+  const st = UI.st;
+  if (!st.newBadges.length) return;
+  const saved = lsGet('badges', {});
+  st.newBadges.splice(0).forEach(id => {
+    const b = BADGES.find(x => x.id === id);
+    if (!b) return;
+    saved[id] = 1;
+    toast({ cls: 'badge', icon: 'trophy', title: 'Badge: ' + b.n, sub: b.d, ms: 5200 });
+  });
+  lsSet('badges', saved);
+  SFX.badge();
+}
+
+/* ---------- game flow ---------- */
+function dailySeed() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+const randSeed = () => Math.random().toString(36).slice(2, 7).toUpperCase();
+UI.log = [];
+
+function runAct(a, replaying) {
+  const st = UI.st;
+  let r = { ok: false, msg: 'Unknown action.' };
+  if (a.k === 'open') r = tradeOpen(st, a.s, a.dir, a.qty, a.lev, a.sl, a.tp);
+  else if (a.k === 'close') r = closePos(st, a.s, a.qty, 'manual');
+  else if (a.k === 'exits') { setExits(st, a.s, a.sl, a.tp); r = { ok: true }; }
+  else if (a.k === 'buy') r = buyUpgrade(st, a.id);
+  if (r.ok && !replaying) { a.t = st.t; UI.log.push(a); }
+  return r;
+}
+function replay(log, T) {
+  const st = UI.st;
+  let i = 0;
+  const flush = () => { while (i < log.length && log[i].t <= st.t) { runAct(log[i], true); i++; } };
+  while (st.t < T && !st.over) { flush(); stepMarket(st); }
+  flush();
+  UI.log = log.slice();
+  st.newBadges.length = 0;
+}
+function buildIntro() {
+  $('#seasonPick').innerHTML = Object.keys(SEASONS).map(k => '<button type="button" class="pick nb' + (UI.season === k ? ' on' : '') + '" data-season="' + k + '"><b>' + SEASONS[k].label + '</b><span>' + SEASONS[k].blurb + '</span></button>').join('');
+  $('#seedPick').innerHTML = [['random', 'Random market', 'A fresh market every time.'], ['daily', 'Daily market', 'Same prices and news for everyone today (' + dailySeed() + ').']].map(x =>
+    '<button type="button" class="pick nb' + (UI.seedMode === x[0] ? ' on' : '') + '" data-seed="' + x[0] + '"><b>' + x[1] + '</b><span>' + x[2] + '</span></button>').join('');
+  const b = lsGet('best', {})[UI.season];
+  $('#introBest').textContent = b ? 'Your best ' + SEASONS[UI.season].label + ' season: ' + b.mult.toFixed(2) + 'x as ' + b.title + '.' : '';
+}
+function begin(seedStr, season, mode, log, resume) {
+  UI.seedStr = seedStr; UI.season = season; UI.seedMode = mode; UI.log = [];
+  UI.st = newGame(seedStr, season);
+  if (log && log.length) replay(log, resume.t);
+  else if (resume && resume.t) replay([], resume.t);
+  Object.assign(UI, { speed: (resume && resume.speed) || 1, paused: !!(resume && resume.paused), sel: (resume && resume.sel) || 'DONT', filter: 'All', range: 'DAY', unread: 0, chestSig: '', shopSig: '', open: false });
+  UI.lastNid = UI.st.feed.length ? UI.st.feed[0].id : 0;
+  UI.tk = { act: 'buy', qty: 0, lev: 1, sl: 0, tp: 0 };
+  $('#intro').hidden = true; $('#end').hidden = true; $('#app').hidden = false;
+  $('#p-detail').classList.remove('open');
+  lsSet('season', season);
+  buildMarket(); initDetail(); setTab((resume && resume.tab) || (isDesk() ? 'chest' : 'market')); updateHUD(); setSpeedUI();
+  if (UI.st.feed.length) setStrip(UI.st.feed[0]);
+  actx();
+  loop();
+}
+function startGame() { begin(UI.seedMode === 'daily' ? dailySeed() : randSeed(), UI.season, UI.seedMode, null, null); }
+function setStrip(n) {
+  const label = { breaking: 'Breaking', rumor: 'Rumor', debunk: 'Debunked', sys: 'Update', flavor: 'Chatter' }[n.kind] || 'News';
+  const t = $('#stripTag');
+  t.className = 'tag ' + n.kind; t.textContent = label;
+  $('#stripH').textContent = n.h;
+}
+function processNews() {
+  const st = UI.st, fresh = st.feed.filter(n => n.id > UI.lastNid).reverse();
+  if (!fresh.length) return;
+  UI.lastNid = st.feed[0].id;
+  for (const n of fresh) {
+    UI.unread++;
+    setStrip(n);
+    if (n.kind === 'flavor') continue;
+    const first = n.tks && n.tks[0];
+    toast({
+      cls: n.kind === 'sys' ? (n.tone === 'bad' ? 'bad' : n.tone === 'good' ? 'good' : '') : 'news', icon: first || (n.mkt ? 'market' : null), title: n.h,
+      sub: n.kind === 'rumor' ? n.src + '  ' + stars(n.stars, 4) : n.b, ms: n.kind === 'rumor' ? 6200 : 5200,
+      onclick: first ? () => openDetail(first) : null
+    });
+    if (n.kind === 'rumor') SFX.rumor(); else if (n.kind === 'sys' && n.tone === 'bad') SFX.bad(); else SFX.news();
+  }
+  if (UI.tab === 'news') { UI.unread = 0; renderNews(); }
+  updateDot();
+}
+function tick() {
+  const st = UI.st;
+  stepMarket(st);
+  processNews();
+  announceBadges();
+  updateHUD(); updateMarket();
+  if (isDesk() || UI.open) updateDetail();
+  renderVisible(false);
+  if (st.over) finish();
+}
+function loop() {
+  clearTimeout(UI.timer);
+  if (UI.paused || !UI.st || UI.st.over) return;
+  UI.timer = setTimeout(() => { tick(); loop(); }, 1000 / UI.speed);
+}
+function setSpeedUI() {
+  $$('.speed [data-sp]').forEach(b => b.classList.toggle('on', !UI.paused && +b.dataset.sp === UI.speed));
+  const bp = $('#bPause');
+  bp.classList.toggle('on', UI.paused);
+  bp.innerHTML = UI.paused ? '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 2l9 5-9 5z"/></svg>' : '<svg viewBox="0 0 14 14" aria-hidden="true"><rect x="3" y="2" width="3" height="10"/><rect x="8" y="2" width="3" height="10"/></svg>';
+  bp.setAttribute('aria-label', UI.paused ? 'Resume' : 'Pause');
+  $('#sndWave').style.display = UI.sound ? '' : 'none';
+  $('#bSound').setAttribute('aria-pressed', UI.sound ? 'true' : 'false');
+}
+function finish() {
+  clearTimeout(UI.timer);
+  UI.paused = true; setSpeedUI();
+  const f = UI.st.final, best = lsGet('best', {}), cur = best[UI.season];
+  if (!cur || f.mult > cur.mult) { best[UI.season] = { mult: f.mult, title: f.title }; lsSet('best', best); }
+  announceBadges();
+  SFX.end();
+  setTimeout(showEnd, 900);
+}
+function showEnd() {
+  const st = UI.st, f = st.final, lb = f.lb, ret = f.mult - 1;
+  const share = 'Donut Stocks, ' + SEASONS[st.seasonKey].label + ' season, market ' + UI.seedStr + ': finished #' + f.rank + ' of ' + f.total + ' with ' + fmtMoney(f.nw) + ' (' + fmtPct(ret, 0) + ') as a ' + f.title + '.';
+  const wr = f.wins + f.losses ? Math.round(f.wins / (f.wins + f.losses) * 100) + '%' : 'n/a';
+  const top = lb.slice(0, 5);
+  if (f.rank > 5) top.push(lb[f.rank - 1]);
+  const got = Object.keys(st.badges).map(id => BADGES.find(b => b.id === id)).filter(Boolean);
+  const tb = (c, pos) => { const ok = c && (pos ? c.pnl > 0 : c.pnl < 0); return '<b class="num ' + (ok ? (pos ? 'up' : 'down') : 'mute') + '">' + (ok ? c.s + ' ' + fmtMoney(c.pnl, true) : 'None') + '</b>'; };
+  $('#endBody').innerHTML =
+    '<div class="resbig"><p class="lbl">Season over</p><h1>' + esc(f.title) + '</h1><p class="lede">You finished <b>#' + f.rank + ' of ' + f.total + '</b> with <b class="' + (ret >= 0 ? 'up' : 'down') + '">' + fmtMoney(f.nw) + '</b> (' + fmtPct(ret) + ').</p></div>' +
+    '<div class="panel nb"><div class="resgrid"><div><span class="lbl">Trades</span><b class="num">' + f.trades + '</b></div><div><span class="lbl">Win rate</span><b class="num">' + wr + '</b></div><div><span class="lbl">Best trade</span>' + tb(f.best, true) + '</div><div><span class="lbl">Worst trade</span>' + tb(f.worst, false) + '</div><div><span class="lbl">Liquidations</span><b class="num">' + f.liqs + '</b></div><div><span class="lbl">Fees paid</span><b class="num">' + fmtMoney(f.fees) + '</b></div></div></div>' +
+    '<div class="panel nb"><h3 style="margin-bottom:8px">Final standings</h3><div class="lb">' + top.map(r => '<div class="r' + (r.you ? ' me' : '') + '"><span class="n">' + (lb.indexOf(r) + 1) + '</span><div class="who"><b>' + esc(r.n) + '</b><small>' + (STYLE_LABEL[r.style] || '') + '</small></div><div class="v"><b class="num">' + fmtMoney(r.nw) + '</b><small class="num ' + (r.nw >= START_CASH ? 'up' : 'down') + '">' + fmtPct(r.nw / START_CASH - 1) + '</small></div></div>').join('') + '</div></div>' +
+    (got.length ? '<div class="panel nb"><h3 style="margin-bottom:10px">Badges this season</h3><div class="bgrid">' + got.map(b => '<div class="bdg nb got"><b>' + b.n + '</b><span>' + b.d + '</span></div>').join('') + '</div></div>' : '') +
+    '<div class="panel nb"><div class="field" style="margin:0"><span class="lbl">Share your result</span><div class="qty"><input id="shareIn" class="nb" readonly aria-label="Result text" style="text-align:left;font:500 13px/1.3 var(--f-b)" value="' + esc(share) + '"></div><div><button class="btn sm ghost" id="bCopy" type="button">Copy result</button></div></div></div>' +
+    '<div><button class="btn block" id="bAgain" type="button">Play another season</button></div>';
+  $('#end').hidden = false;
+  $('#end').scrollTop = 0;
+}
+
+/* ---------- events + boot ---------- */
+function quickClose(s, frac) {
+  const p = UI.st.pos[s];
+  if (!p) return;
+  const a = Math.abs(p.qty), q = frac >= 1 ? a : Math.max(1, Math.floor(a * frac));
+  const r = runAct({ k: 'close', s, qty: q });
+  if (!r.ok) { toast({ cls: 'bad', title: r.msg }); SFX.bad(); return; }
+  SFX.sell();
+  toast({ cls: r.pnl >= 0 ? 'good' : 'bad', icon: s, title: 'Closed ' + s + ': ' + fmtMoney(r.pnl, true), sub: 'Filled at ' + fmtPrice(r.px) + '.', ms: 2800 });
+  if (UI.sel === s) UI.tk.qty = 0;
+  afterTrade();
+}
+function copyShare() {
+  const i = $('#shareIn'), b = $('#bCopy');
+  i.focus(); i.select();
+  const fail = () => { i.select(); b.textContent = 'Press Ctrl or Cmd + C'; };
+  try { navigator.clipboard.writeText(i.value).then(() => { b.textContent = 'Copied'; }, fail); } catch (e) { fail(); }
+}
+function pauseToggle() { UI.paused = !UI.paused; setSpeedUI(); loop(); }
+
+document.addEventListener('click', e => {
+  const c = q => e.target.closest(q);
+  let el;
+  if ((el = c('[data-season]'))) { UI.season = el.dataset.season; buildIntro(); return; }
+  if ((el = c('[data-seed]'))) { UI.seedMode = el.dataset.seed; buildIntro(); return; }
+  if (c('#bStart')) { startGame(); return; }
+  if (c('#bAgain')) { $('#end').hidden = true; $('#app').hidden = true; $('#intro').hidden = false; buildIntro(); return; }
+  if (c('#bCopy')) { copyShare(); return; }
+  if (!UI.st || $('#app').hidden) return;
+  if ((el = c('[data-sp]'))) { UI.speed = +el.dataset.sp; UI.paused = false; setSpeedUI(); loop(); return; }
+  if (c('#bPause')) { pauseToggle(); return; }
+  if (c('#bSound')) { UI.sound = !UI.sound; lsSet('sound', UI.sound); setSpeedUI(); SFX.click(); return; }
+  if (c('#strip')) { setTab('news'); return; }
+  if ((el = c('#tabs [data-tab]'))) { SFX.click(); setTab(el.dataset.tab); return; }
+  if ((el = c('[data-tabgo]'))) { setTab(el.dataset.tabgo); return; }
+  if ((el = c('#mktFilter [data-filter]'))) { UI.filter = el.dataset.filter; buildMarket(); return; }
+  if ((el = c('#mktList .row'))) { openDetail(el.dataset.s); return; }
+  if (c('#dBack')) { closeDetail(); return; }
+  if ((el = c('[data-open]'))) { openDetail(el.dataset.open); return; }
+  if ((el = c('[data-range]'))) { UI.range = el.dataset.range; buildRange(); updateDetail(); return; }
+  if ((el = c('[data-act]'))) { UI.tk.act = el.dataset.act; UI.tk.qty = 0; buildTicket(); return; }
+  if ((el = c('#qtyChips [data-qn], #qtyChips [data-qp]'))) { setQty(qtyFromChip(el)); return; }
+  if ((el = c('[data-lev]'))) {
+    const l = +el.dataset.lev;
+    if (!levAllowed(UI.st, l)) { toast({ cls: 'bad', title: 'x' + l + ' is locked', sub: 'Buy the Degen pass in the Shop to unlock x5 and x10.', onclick: () => setTab('shop') }); return; }
+    UI.tk.lev = l; buildTicket(); return;
+  }
+  if ((el = c('[data-sl]'))) { UI.tk.sl = +el.dataset.sl; buildTicket(); return; }
+  if ((el = c('[data-tp]'))) { UI.tk.tp = +el.dataset.tp; buildTicket(); return; }
+  if (c('[data-do="exits"]')) {
+    runAct({ k: 'exits', s: UI.sel, sl: UI.tk.sl, tp: UI.tk.tp });
+    toast({ cls: 'good', title: 'Exit orders updated', sub: UI.tk.sl || UI.tk.tp ? 'They fire automatically.' : 'Stop and target removed.', ms: 2200 });
+    updateDetail(); return;
+  }
+  if (c('[data-do="go"]')) { doTrade(); return; }
+  if ((el = c('[data-close]'))) { quickClose(el.dataset.close, 1); return; }
+  if ((el = c('[data-half]'))) { quickClose(el.dataset.half, .5); return; }
+  if ((el = c('[data-buy]'))) {
+    const id = el.dataset.buy, r = runAct({ k: 'buy', id });
+    if (r.ok) { SFX.sell(); toast({ cls: 'good', title: 'Upgrade bought', sub: SHOP.find(u => u.id === id).n, ms: 2600 }); buildTicket(); updateHUD(); renderShop(true); }
+    else toast({ cls: 'bad', title: r.msg });
+    return;
+  }
+});
+document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('more')) UI.tk.exitOpen = e.target.open; }, true);
+document.addEventListener('input', e => {
+  if (e.target.id !== 'qtyIn') return;
+  const v = e.target.value.replace(/[^0-9]/g, '').slice(0, 7);
+  if (v !== e.target.value) e.target.value = v;
+  UI.tk.qty = +v || 0;
+  updateEst();
+});
+document.addEventListener('keydown', e => {
+  if (e.target.id === 'qtyIn' && e.key === 'Enter') { const g = $('#goBtn'); if (g && !g.disabled) doTrade(); return; }
+  if (!UI.st || $('#app').hidden) return;
+  if (e.key === ' ' && e.target === document.body && !UI.st.over) { e.preventDefault(); pauseToggle(); }
+  if (e.key === 'Escape' && UI.open) closeDetail();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && UI.st && !UI.st.over && !UI.paused && !$('#app').hidden) { UI.paused = true; clearTimeout(UI.timer); setSpeedUI(); }
+});
+let rzT = 0;
+window.addEventListener('resize', () => {
+  clearTimeout(rzT);
+  rzT = setTimeout(() => { if (UI.st && !$('#app').hidden) { updateDetail(); renderVisible(true); updateMarket(true); } }, 120);
+});
+const deskMQ = window.matchMedia('(min-width: 1000px)');
+const onDesk = () => { if (UI.st && !$('#app').hidden) { setTab(UI.tab); updateMarket(true); } };
+if (deskMQ.addEventListener) deskMQ.addEventListener('change', onDesk); else if (deskMQ.addListener) deskMQ.addListener(onDesk);
+
+function snap() {
+  if (!UI.st || UI.st.over || $('#app').hidden) return {};
+  return { seedStr: UI.seedStr, season: UI.season, mode: UI.seedMode, log: UI.log, t: UI.st.t, speed: UI.speed, paused: UI.paused, tab: UI.tab, sel: UI.sel };
+}
+function boot(data) {
+  if (!SEASONS[UI.season]) UI.season = 'standard';
+  $('#brandIc').innerHTML = spriteSVG('DONT');
+  $('#introDonut').innerHTML = spriteSVG('DONT');
+  $$('[data-ic]').forEach(el => { el.innerHTML = spriteSVG(el.dataset.ic); });
+  buildIntro();
+  if (data && data.seedStr && SEASONS[data.season]) {
+    try { begin(data.seedStr, data.season, data.mode || 'random', data.log || [], data); }
+    catch (err) { UI.st = null; $('#app').hidden = true; $('#intro').hidden = false; }
+  }
+}
+const hotHook = window.claude && window.claude.hot;
+try { if (hotHook && hotHook.snapshot) hotHook.snapshot(snap); } catch (e) { /* no hot reload */ }
+if (hotHook && hotHook.ready) hotHook.ready(boot); else boot((hotHook && hotHook.data) || {});
+</script>
+
+</body></html>

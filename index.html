@@ -4738,7 +4738,31 @@ const CUSTOM_GAMES = [
     special: ["social"],
     featured: false
   },
-
+  {
+    // Last in the list on purpose: a card's position is its id, so shared links and favourites keep working.
+    name: "Donut Stocks",
+    url: "https://justaguyalrok.github.io/idk.gg/games/donut-stocks/",
+    cover: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300">'
+      + '<rect width="300" height="300" fill="#1b100d"/>'
+      + '<path d="M0 75h300M0 150h300M0 225h300M75 0v300M150 0v300M225 0v300" stroke="#35201a" stroke-width="3"/>'
+      + '<path d="M0 236h48v-34h48v22h48v-48h48v14h48v-86h60V300H0z" fill="#58e3a0" opacity=".16"/>'
+      + '<path d="M0 236h48v-34h48v22h48v-48h48v14h48v-86h60" fill="none" stroke="#58e3a0" stroke-width="7"/>'
+      + '<g transform="translate(78 64) scale(12)" shape-rendering="crispEdges">'
+      + '<path fill="#5a2e1f" d="M3 0h6v1h-6zM2 1h1v1h-1zM9 1h1v1h-1zM1 2h1v1h-1zM10 2h1v1h-1zM0 3h1v1h-1zM11 3h1v1h-1zM0 4h1v1h-1zM11 4h1v1h-1zM0 5h1v1h-1zM11 5h1v1h-1zM0 6h1v1h-1zM11 6h1v1h-1zM0 7h1v1h-1zM11 7h1v1h-1zM0 8h1v1h-1zM11 8h1v1h-1zM1 9h1v1h-1zM10 9h1v1h-1zM2 10h1v1h-1zM10 10h1v1h-1zM3 11h6v1h-6z"/>'
+      + '<path fill="#ff8cc4" d="M3 1h6v1h-6zM2 2h3v1h-3zM6 2h4v1h-4zM1 3h7v1h-7zM9 3h2v1h-2zM1 4h3v1h-3zM8 4h3v1h-3zM1 5h1v1h-1zM3 5h1v1h-1zM8 5h3v1h-3zM1 6h3v1h-3zM8 6h1v1h-1zM10 6h1v1h-1zM1 7h3v1h-3zM8 7h3v1h-3zM1 8h6v1h-6zM8 8h2v1h-2zM2 9h6v1h-6z"/>'
+      + '<path fill="#ffe36e" d="M5 2h1v1h-1zM2 5h1v1h-1zM7 8h1v1h-1z"/>'
+      + '<path fill="#6ec6ff" d="M8 3h1v1h-1zM9 6h1v1h-1z"/>'
+      + '<path fill="#d99a5b" d="M10 8h1v1h-1zM8 9h2v1h-2zM3 10h7v1h-7z"/>'
+      + '</g><g font-family="monospace" font-weight="bold" text-anchor="middle">'
+      + '<text x="150" y="46" font-size="38" fill="#fbeee3">DONUT</text>'
+      + '<text x="150" y="272" font-size="38" fill="#ff8cc4" stroke="#1b100d" stroke-width="8" paint-order="stroke">STOCKS</text></g></svg>'
+    ),
+    author: "justaguy",
+    authorLink: "",
+    special: ["games"],
+    featured: false
+  },
 
 ];
 // Assign negative IDs to custom games so they don't clash with gn-math IDs
@@ -18068,6 +18092,28 @@ window.__idkggClicker = {
      ══════════════════════════════════════════════════════════════════════════ -->
 <script id="idk-ulog-data" type="application/json">
 [
+  {
+    "version": "v43",
+    "date": "2026-12-22",
+    "dateLabel": "22 Dec 2026",
+    "groups": [
+      {
+        "name": "Games",
+        "icon": "\ud83c\udf69",
+        "color": "#ff8cc4",
+        "items": [
+          {
+            "id": "v43-01",
+            "icon": "\ud83d\udcc8",
+            "color": "#58e3a0",
+            "title": "New game: Donut Stocks",
+            "tag": "New",
+            "body": "Buy low, sell high and spot the fake rumors in <b>Donut Stocks</b>, a trading game about Donut SMP items. Finish the season ahead of 11 rival traders. Its money is separate from your casino money."
+          }
+        ]
+      }
+    ]
+  },
   {
     "version": "v42",
     "date": "2026-12-22",
