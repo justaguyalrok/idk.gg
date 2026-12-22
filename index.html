@@ -8106,8 +8106,9 @@ function clearDisguiseImg(){
   }
 
   /* /bot <message> needs a server-side proxy. Never put a private API key
-     in this public HTML file: anyone can read it from the page source. */
-  const IDK_BOT_API_KEY = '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';
+     in this public HTML file: anyone can read it from the page source.
+     While this is blank, /bot is switched off and tells the player so. */
+  const IDK_BOT_API_KEY = '';
   const IDK_BOT_DAILY_LIMIT = 10000000;      // per browser, per day
   const IDK_BOT_COOLDOWN_MS = 0;   // 30 seconds between requests
   const IDK_BOT_USAGE_KEY = 'idkgg_bot_usage_v1';
@@ -8130,10 +8131,9 @@ function clearDisguiseImg(){
 
   async function runPublicBot(promptText){
     const prompt = String(promptText || '').trim().slice(0, 1000);
+    if(!IDK_BOT_API_KEY) return {ok:false, message:'The bot is switched off at the moment.'};
     if(!prompt) return {ok:false, message:'Usage: /bot <your question>'};
     if(botBusy) return {ok:false, message:'The bot is already answering a question on this browser.'};
-    if(!IDK_BOT_API_KEY)
-      return {ok:false, message:'The bot is not configured yet. Add a secure server-side API endpoint.'};
 
     const usage = readBotUsage();
     const now = Date.now();
@@ -17162,6 +17162,28 @@ window.__idkggClicker = {
      ══════════════════════════════════════════════════════════════════════════ -->
 <script id="idk-ulog-data" type="application/json">
 [
+  {
+    "version": "v38",
+    "date": "2026-12-22",
+    "dateLabel": "22 Dec 2026",
+    "groups": [
+      {
+        "name": "Chat",
+        "icon": "\ud83d\udcac",
+        "color": "#20e6ff",
+        "items": [
+          {
+            "id": "v38-01",
+            "icon": "\ud83e\udd16",
+            "color": "#20e6ff",
+            "title": "Chonky Bot is having a rest",
+            "tag": "",
+            "body": "<code>/bot</code> is switched off for now. Everything else in chat works exactly as before."
+          }
+        ]
+      }
+    ]
+  },
   {
     "version": "v37",
     "date": "2026-12-22",
