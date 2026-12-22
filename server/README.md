@@ -19,7 +19,8 @@ It runs on [Cloudflare Workers](https://workers.cloudflare.com). The free plan i
 npx wrangler deploy
 ```
 
-Bans, ranks and chat are kept when a new version goes up. To try a change out first, add `--name idkgg-trial`, which makes a
+Bans, ranks and chat are kept when a new version goes up. It takes over within five minutes, and players reconnect by
+themselves in a second or two. To try a change out first, add `--name idkgg-trial`, which makes a
 separate server with nothing in it. Delete that one when you are done with it.
 
 On another Cloudflare account the address will be different, so put the new one in `index.html`, starting with `wss://`.
@@ -28,11 +29,13 @@ On another Cloudflare account the address will be different, so put the new one 
 
 - Enter your owner code once. The site then asks you to choose new codes, because the old ones can be worked out from the
   page. Anyone else with a rank enters their code once too.
+- **New owner or dev code:** `/setownercode` and `/setdevcode`. Everyone else who had that rank loses it until they enter the
+  new code. Do this if somebody has it who should not.
 - **Ban, kick or mute:** click the online button, then MANAGE next to a name. Or type `/ban Name 60` (minutes), or
   `/ban Name` to ban until you lift it.
 - **Unban, or ban somebody who has left:** BANS & MUTES, or `/bans` and `/unban Name`.
 - **Forgotten your owner code?** On Cloudflare, open the worker's Settings, then Variables and Secrets, and add a secret
-  called `OWNER_CODE`. That code will always work.
+  called `OWNER_CODE`. That code will always work. Then use `/setownercode` to choose a new one.
 
 ## What a ban does
 
@@ -45,8 +48,10 @@ On another Cloudflare account the address will be different, so put the new one 
 
 Keeping new players out also turns away anyone else who is new on the same network, such as at the same school. People who
 have been before are not affected. It lasts as long as the ban, up to a week, and can be switched off under BANS & MUTES.
+For the server's first month, that includes people who had only been before the server existed.
 
-A game's own web address can still be opened directly. No server can prevent that.
+A game's own web address can still be opened directly, and somebody who blocks the server on their own computer can open
+games but not chat. No server can prevent that.
 
 ## What it stores
 

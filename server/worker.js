@@ -22,6 +22,7 @@ const MIN = 60e3, DAY = 1440 * MIN;
 const FOREVER = Date.UTC(9999, 0);
 const KICK_FOR = MIN;              // how long a kicked player has to wait
 const LOCK_MAX = 7 * DAY;          // the longest a ban also shuts out new players on that network
+const GET_TO_KNOW = 30 * DAY;      // how long the server takes to meet everyone who played before it existed
 const MOD_MUTE_MAX = 3 * MIN;      // a mod may never mute for longer than this
 const MOD_KICK_EVERY = 10 * MIN;   // a mod may chat-kick this often
 
@@ -87,6 +88,7 @@ export class Hub extends DurableObject {
     this.salt = this.load('salt');
     if (!this.salt) this.save('salt', this.salt = randomText(32));
     this.ranks = this.load('ranks') || { defs: [], modEnabled: true };
+    this.since = this.load('since') || 0;      // when the first player came
     this.pruned = this.load('pruned') || 0;
   }
 
@@ -242,6 +244,11 @@ export class Hub extends DurableObject {
       // Made first: from here on nothing waits, so a ban cannot land between the checks.
       token = randomText(32);
       const hash = await sha256(token);
+      const free = DEVICE_ID.test(m.id) && !this.row('SELECT 1 FROM devices WHERE id=?', m.id);
+      /* At first everybody is new to the server, and one ban would shut out a whole
+         school. So for a while a page is believed when it says it had an id before
+         the server existed. A cleared browser has none. */
+      const regular = m.before === true && free && now < this.since + GET_TO_KNOW;
       /* Someone new, or someone who cleared their browser to look new. While a
          ban covers this network, the two cannot be told apart, so neither gets
          in. An owner or dev can pass by giving their code. A mod's is not
@@ -249,7 +256,7 @@ export class Hub extends DurableObject {
       let rank = '';
       const locks = this.rows(`SELECT l.id, l.until, l.lock_until FROM limits l JOIN limit_nets n ON n.limit_id=l.id
         WHERE n.net=? AND l.kind='ban' AND l.until>? AND l.lock_until>?`, peer.net, now, now);
-      if (locks.length) {
+      if (locks.length && !regular) {
         if (m.code) rank = await this.rankOfCode(peer, m.code);
         if (rank !== 'owner' && rank !== 'dev') {
           if (!m.again) this.sql.exec('UPDATE limits SET turned=turned+1 WHERE id=?', locks[0].id);
@@ -257,7 +264,7 @@ export class Hub extends DurableObject {
         }
       }
       if (!this.allow('new:' + peer.net, 300, 10e3)) throw new Refused('Too many new players at once. Try again in a minute.');
-      const free = DEVICE_ID.test(m.id) && !this.row('SELECT 1 FROM devices WHERE id=?', m.id);
+      if (!this.since) this.save('since', this.since = now);
       d = { id: free ? m.id : `idkgg-${randomText(7)}-${randomText(7)}`, name: '', rank };
       this.sql.exec('INSERT INTO devices (id, token, rank, first, last) VALUES (?,?,?,?,?)', d.id, hash, rank, now, now);
     }
@@ -343,6 +350,9 @@ export class Hub extends DurableObject {
     if (await this.rankOfCode(peer, next)) throw new Refused('That code is already in use. Choose another.');
     // The mod code is shown to owners in the rank builder, so it is kept as it is.
     this.save(which + '-code', which === 'mod' ? next : await this.secret(which + ':' + next));
+    // Whoever got in with the old code now needs the new one. Owners cannot remove each other, so
+    // this is also how to be rid of somebody who worked the old code out. Mods can simply be removed.
+    if (which !== 'mod') for (const d of this.rows('SELECT id FROM devices WHERE rank=? AND id<>?', which, peer.id)) this.setRank(d.id, '');
     return {};
   }
   setRank(id, rank) {

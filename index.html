@@ -2823,12 +2823,15 @@ const IDK_SERVER = 'wss://idkgg-server.idkgg.workers.dev';
 window.__idkServer = (function(address){
   if(!address) return null;
   const USERS = 'idkgg-live-users-v2', MOD = 'idkgg-moderation-v2';
-  const TOKEN_KEY = 'idkgg_server_token_v1', DEVICE_KEY = 'idkgg_device_id_v1';
+  const TOKEN_KEY = 'idkgg_server_token_v1', DEVICE_KEY = 'idkgg_device_id_v1', BEFORE_KEY = 'idkgg_before_server_v1';
   const LIMITS_KEY = 'idkgg_local_restrictions_v1';
   const read = function(k){ try{ return window.localStorage.getItem(k) || ''; }catch(e){ return ''; } };
   const write = function(k, v){ try{ window.localStorage.setItem(k, v); }catch(e){} };
 
   let token = read(TOKEN_KEY), code = '', again = false;
+  /* Somebody from before the server has an id already but no token. Settled on the first visit, before
+     the page can make a new id, so a cleared browser never passes for one. */
+  if(!read(BEFORE_KEY)) write(BEFORE_KEY, read(DEVICE_KEY) && !token ? 'yes' : 'no');
   let ws = null, ready = false, seq = 0, tries = 0, retryTimer = null, lastHeard = 0;
   let identity = null;                 // the name and picture last sent
   let named = false;                   // the server has accepted the name on this connection
@@ -2861,7 +2864,7 @@ window.__idkServer = (function(address){
     ws = sock;
     lastHeard = Date.now();
     sock.onopen = function(){
-      ask('hello', {token:token, id:read(DEVICE_KEY), code:code, again:again}, true).then(welcome, function(){ sock.close(); });
+      ask('hello', {token:token, id:read(DEVICE_KEY), before:read(BEFORE_KEY) === 'yes', code:code, again:again}, true).then(welcome, function(){ sock.close(); });
     };
     sock.onmessage = function(e){ if(ws === sock){ lastHeard = Date.now(); try{ receive(JSON.parse(e.data)); }catch(err){ console.error(err); } } };
     sock.onclose = function(){ if(ws === sock) dropped(); };
@@ -9211,7 +9214,7 @@ function clearDisguiseImg(){
       if(name === 'bans'){ window.openBansList(); return {ok:true, message:'', tone:'ok'}; }
       if(newCode){
         if(!arg) return fail(`Usage: /${name} <newcode>`);
-        return sent(server.ask('setcode', {which:newCode, code:arg}), `The ${newCode} code is changed. The old one no longer works.`);
+        return sent(server.ask('setcode', {which:newCode, code:arg}), `The ${newCode} code is changed. Any other ${newCode} loses the rank until they enter the new one.`);
       }
       if(!arg) return fail('Usage: /unban <user>');
       const who = arg.toLowerCase();
@@ -11484,7 +11487,7 @@ function clearDisguiseImg(){
      anyone could make themselves staff with them. */
   function askForNewCodes(old){
     showPopup('CHOOSE NEW CODES',
-      `<p style="margin-bottom:.8rem">Your old codes can be worked out from the page itself, so anyone could give themselves a rank. Choose new ones that only the server knows, and write them down. People who already have a rank keep it.</p>`
+      `<p style="margin-bottom:.8rem">Your old codes can be worked out from the page itself, so anyone could give themselves a rank. Choose new ones that only the server knows, and write them down. Any other owner or dev loses the rank until you give them the new code. Mods keep theirs.</p>`
       + `<form id="newCodesForm">` + old.map(function(which){
         return `<label for="newCode-${which}">NEW ${which.toUpperCase()} CODE</label><input id="newCode-${which}" data-which="${which}" type="text" maxlength="40" autocomplete="off" placeholder="At least ${which === 'mod' ? 5 : 8} characters">`;
       }).join('') + `<p class="moderation-note" id="newCodesNote" role="status"></p><button class="settings-btn" type="submit" style="text-align:center">SAVE</button></form>`);
