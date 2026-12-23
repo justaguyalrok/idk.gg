@@ -114,11 +114,12 @@ sweep(document)})();</script>
     .pill-select:hover{border-color:var(--pulsar);color:var(--pulsar);}
     option{background:#04060f;}
 
-    /* ── PAN STAGE ── */
-    #stage{position:fixed;inset:0;z-index:10;overflow:hidden;cursor:grab;}
-    #stage.dragging{cursor:grabbing;}
+    /* ── GAME WALL ── */
+    #stage{position:fixed;top:0;left:0;width:100%;height:100%;z-index:10;overflow:hidden;transform-origin:0 0;}
+    #stage.scrolls{cursor:grab;touch-action:none;}
+    #stage.scrolls.dragging{cursor:grabbing;}
 
-    /* ── CARDS ── absolute in world space */
+    /* ── CARDS ── placed by fitWall() */
     .gcard{
       position:absolute;width:150px;
       cursor:pointer;
@@ -225,9 +226,6 @@ sweep(document)})();</script>
       z-index:50;display:flex;align-items:center;gap:1rem;pointer-events:none;}
     #zoneCount{font-family:'Orbitron',monospace;font-size:0.55rem;letter-spacing:0.24em;
       color:rgba(0,229,255,0.32);white-space:nowrap;}
-    #scrollHint{font-size:0.68rem;letter-spacing:0.12em;color:rgba(255,255,255,0.15);
-      white-space:nowrap;transition:opacity 0.8s;}
-    #scrollHint.gone{opacity:0;}
 
     #zoneNotice{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5rem;
       padding:1rem;text-align:center;cursor:pointer;background:#050b10;transition:opacity .3s ease;}
@@ -1260,9 +1258,6 @@ body::after{
 #zoneCount{
   color:rgba(57,229,140,.48) !important;
   text-shadow:0 0 10px rgba(57,229,140,.16);
-}
-#scrollHint{
-  color:rgba(210,255,235,.22) !important;
 }
 
 /* Zone viewer */
@@ -2934,6 +2929,7 @@ window.__idkXmas = (function(){
     room: 0,                                              // how much taller the page is, to clear the snow
     season: FESTIVE,
     scene: function(){},
+    fitted: function(){},
     changed: function(f){ watchers.push(f); },
     set: function(v){
       on = FESTIVE && !!v;
@@ -4171,7 +4167,6 @@ function saveImageForStorage(file, done){
 
 <div id="statusBar">
   <div id="zoneCount"></div>
-  <div id="scrollHint">✦ DRAG TO EXPLORE ✦</div>
 </div>
 
 <!-- Zone viewer -->
@@ -4248,7 +4243,7 @@ const starAlphas=new Float32Array(STAR_COUNT);
 const P_COLORS=['rgba(0,229,255,','rgba(180,79,255,'];
 const particles=[];
 const MAX_P=8;
-let svx=0,svy=0; // star velocity (fed from pan)
+let svy=0; // star velocity (fed from scrolling)
 let tick=0;
 /* Avoid rebuilding every card on frames where the camera did not move. */
 let worldDirty=true;
@@ -4293,15 +4288,14 @@ function bakeStars(){
   starCache=sc;
 }
 function spawnParticles(){
-  const sx=Math.abs(svx),sy=Math.abs(svy),speed=Math.max(sx,sy);
+  const speed=Math.abs(svy);
   if(speed<1.5||particles.length>=MAX_P)return;
   const count=Math.min(Math.ceil(speed*.18),2);
-  const dx=Math.sign(svx),dy=Math.sign(svy);
   for(let i=0;i<count;i++){
     particles.push({
       x:Math.random()*W,y:Math.random()*H,
-      vx:dx*(Math.random()*sx*.5+.8),
-      vy:dy*(Math.random()*sy*.5+.8),
+      vx:0,
+      vy:Math.sign(svy)*(Math.random()*speed*.5+.8),
       life:1,decay:Math.random()*.028+.016,
       r:Math.random()*1.8+.5,ci:Math.random()>.55?0:1
     });
@@ -4313,33 +4307,33 @@ function resize(){
   bakeNebula();bakeStars();
 }
 resize();
-if(window.__idkXmas) __idkXmas.changed(()=>{ bakeNebula(); applyThemeHue(getThemeHue()); worldDirty=true; });
+if(window.__idkXmas) {
+  __idkXmas.changed(()=>{ bakeNebula(); applyThemeHue(getThemeHue()); worldDirty=true; });
+  __idkXmas.fitted=()=>fitWall();   // the tree and the snow have taken their places
+}
 window.addEventListener('resize',()=>{
   resize();
-  COLS=fitCols();
-  layoutWorld();
+  fitWall();
 },{passive:true});
 
 /* ═══════════════════════════════════════════════════
-   PAN ENGINE — horizontal LOOPING (Pac-Man wrap)
+   GAME WALL — every game on one screen, nothing to scroll
 
-   Horizontally infinite: camX wraps modulo rowWidth.
-   Vertically bounded: camY clamps 0..maxCamY.
-
-   Each card is positioned directly on #stage (fixed layer),
-   using screen-space coords computed every frame from
-   world coords + camera + modulo wrap.
+   The cards shrink until they all fit between the bar and the footer,
+   clear of the Christmas tree and the snow. Only when they would get too
+   small to read (a phone, or a great many games) does the wall scroll,
+   and then only up and down.
 ═══════════════════════════════════════════════════ */
 const stageEl = document.getElementById('stage');
 const countEl = document.getElementById('zoneCount');
-const hintEl  = document.getElementById('scrollHint');
 
-const CARD_W  = 150;
-const CARD_H  = 196;
-const GAP_X   = 42;
-const GAP_Y   = 42;
-let COLS      = 6;
-let PAD_TOP   = 100;  // below HUD
+const GAP_MIN = 22, GAP_MAX = 42;
+const SMALLEST = .74;             // the least a card may shrink to before the wall scrolls instead
+let PAD_TOP   = 100;              // below HUD
+let footerH   = 32;
+let wallSize  = 1;                // how much the cards are shrunk
+let wallHeight = 0;
+let wallScrolls = false;
 /* The bar wraps onto extra rows on narrow windows, so keep the first row of
    games clear of it instead of assuming one row. */
 if(window.ResizeObserver){
@@ -4348,83 +4342,80 @@ if(window.ResizeObserver){
     const h = hudEl.offsetHeight;
     if(!h) return;   // hidden while a game is open
     const pad = Math.max(100, h + 45);
-    if(pad !== PAD_TOP){ PAD_TOP = pad; worldDirty = true; }
+    if(pad !== PAD_TOP){ PAD_TOP = pad; fitWall(); }
   }).observe(hudEl);
 }
 
-const STEP_X  = CARD_W + GAP_X;
-const STEP_Y  = CARD_H + GAP_Y;
-// Fit as many complete card columns as possible in the opening viewport.
-// Horizontal dragging/wrap remains available when the content exceeds the viewport.
-function fitCols() { return Math.max(1, Math.floor((W + GAP_X) / STEP_X)); }
-COLS = fitCols();
-
-// rowWidth = total width of one full row (used for horizontal wrap)
-function rowWidth() { return COLS * STEP_X; }
-
-// Center offset: shifts the grid so it's horizontally centered in the viewport
-// This is added to every card's screen X so the grid sits in the middle
-function centerOffsetX() { return Math.max(0, Math.round((W - rowWidth()) / 2)); }
-
-// Total world height
-function worldHeight() {
-  return layoutRowCount * STEP_Y + PAD_TOP + 60 + (window.__idkXmas ? __idkXmas.room : 0);
-}
-
-// Camera — camX is unbounded (wraps), camY is clamped
-let camX = 0, camY = 0;
-let velX = 0, velY = 0;
-let isDragging = false, lastMX = 0, lastMY = 0;
+let camY = 0, velY = 0;           // how far down the wall is scrolled, and how fast
+let isDragging = false, lastMY = 0;
 let dragMoved = false;
 
 let filteredZones = [];
 let zones = [], popularityData = {};
+let cardLayouts = [];             // where each game goes on the wall: {x, y, h}
 
-// Featured layout: featured cards keep a single grid cell so the layout stays compact
-// Spacing is intentionally wider for a more open, premium card grid.
-// while preserving the original item order.
-let cardLayouts = [];
-let layoutRowCount = 0;
+function fitWall(){
+  const n = filteredZones.length, phone = W <= 700;
+  const cardW = phone ? 112 : 150, cardH = phone ? 150 : 188;
+  const side = phone ? 8 : 16;
+  const foot = document.getElementById('footer');
+  if(!foot){ cardLayouts = []; return; }   // the ban screen has cleared the page
+  footerH = foot.offsetHeight || footerH;  // no height while a game is open
+  const floor = H - footerH - (window.__idkXmas ? __idkXmas.room : 0) - 8;
 
-function rebuildCardLayout(){
-  cardLayouts = new Array(filteredZones.length);
-  const occupied = [];
-
-  function cellFree(row, col, span){
-    if(col + span > COLS) return false;
-    for(let r=row; r<row+span; r++){
-      if(!occupied[r]) occupied[r] = new Array(COLS).fill(false);
-      for(let c=col; c<col+span; c++){
-        if(occupied[r][c]) return false;
-      }
+  // The tree is a triangle: a card is behind it if the tree is that wide by the card's lower edge.
+  const treeEl = document.getElementById('xmasTree'), tree = treeEl && treeEl.getBoundingClientRect();
+  const behindTree = (x, y, w, h) => {
+    if(!tree || !tree.width) return false;
+    const down = Math.min(1, (y + h - tree.top) / tree.height);
+    return down > .06 && Math.abs(x + w/2 - (tree.left + tree.width/2)) < w/2 + down * tree.width/2;
+  };
+  const spots = (size, gapX, gapY, cols, rows) => {
+    const w = cardW * size, h = cardH * size, found = [];
+    const left = Math.round((W - cols * (w + gapX) + gapX) / 2);
+    for(let i = 0; i < cols * rows && found.length < n; i++){
+      const x = left + (i % cols) * (w + gapX), y = PAD_TOP + Math.floor(i / cols) * (h + gapY);
+      if(wallScrolls || !behindTree(x, y, w, h)) found.push({x, y, h});
     }
-    return true;
+    return found;
+  };
+  const onOneScreen = (size, gapX, gapY) => {
+    const cols = Math.floor((W - 2*side + gapX) / (cardW * size + gapX));
+    const rows = Math.floor((floor - PAD_TOP + gapY) / (cardH * size + gapY));
+    const found = cols > 0 && rows > 0 ? spots(size, gapX, gapY, cols, rows) : [];
+    return found.length === n ? found : null;
+  };
+
+  wallScrolls = false;
+  let found = null;
+  for(wallSize = 1; wallSize >= SMALLEST; wallSize -= .01){
+    found = onOneScreen(wallSize, GAP_MIN, GAP_MIN);
+    if(found) break;
   }
-
-  function occupy(row, col, span){
-    for(let r=row; r<row+span; r++){
-      if(!occupied[r]) occupied[r] = new Array(COLS).fill(false);
-      for(let c=col; c<col+span; c++) occupied[r][c] = true;
-    }
+  if(found){
+    // Space the cards out again as far as the room allows, sideways first.
+    let gapX = GAP_MIN, gapY = GAP_MIN, more;
+    while(gapX < GAP_MAX && (more = onOneScreen(wallSize, gapX + 2, gapY))){ found = more; gapX += 2; }
+    while(gapY < GAP_MAX && (more = onOneScreen(wallSize, gapX, gapY + 2))){ found = more; gapY += 2; }
+  } else {
+    wallScrolls = true;
+    const gap = phone ? 15 : 30, room = W - 2*side;
+    const cols = Math.max(phone ? 3 : 1, Math.floor((room + gap) / (cardW + gap)));
+    wallSize = Math.min(1, (room - (cols - 1) * gap) / (cols * cardW));
+    found = spots(wallSize, gap, 28, cols, Math.ceil(n / cols));
+    const last = found[found.length - 1];
+    wallHeight = last.y + last.h + H - floor;
+    // Scrolled right down, the last games have to come clear of the tree as well.
+    const hidden = () => found.some(p => behindTree(p.x, p.y - (wallHeight - H), cardW * wallSize, p.h));
+    for(let i = 0; i < 60 && hidden(); i++) wallHeight += 8;
   }
-
-  let row = 0, col = 0;
-  for(let idx=0; idx<filteredZones.length; idx++){
-    const span = 1;
-
-    while(!cellFree(row, col, span)){
-      col++;
-      if(col >= COLS){ col = 0; row++; }
-    }
-
-    cardLayouts[idx] = {row, col, span};
-    occupy(row, col, span);
-
-    col += span;
-    if(col >= COLS){ col = 0; row++; }
-  }
-
-  layoutRowCount = filteredZones.length ? (Math.max(...cardLayouts.map(x=>x.row + x.span))) : 0;
+  cardLayouts = found;
+  stageEl.classList.toggle('scrolls', wallScrolls);
+  stageEl.style.transform = wallSize < 1 ? 'scale(' + wallSize + ')' : '';
+  stageEl.style.width = stageEl.style.height = 100 / wallSize + '%';
+  if(!wallScrolls) isDragging = false;
+  clampCamY();
+  worldDirty = true;
 }
 
 // Card pool — one DOM element per zone index (reused, never destroyed on scroll)
@@ -4434,22 +4425,12 @@ const coverURL = 'https://cdn.jsdelivr.net/gh/%67%6e%2d%6d%61%74%68/covers@main'
 const htmlURL  = 'https://cdn.jsdelivr.net/gh/%67%6e%2d%6d%61%74%68/html@main';
 
 function clamp(v,lo,hi){return v<lo?lo:v>hi?hi:v;}
-function mod(v,n){return((v%n)+n)%n;} // always-positive modulo
 
+function lowest(){ return wallScrolls ? Math.max(0, wallHeight - H) : 0; }
 function clampCamY(){
-  const maxY = Math.max(0, worldHeight() - H);
-  camY = clamp(camY, 0, maxY);
+  camY = clamp(camY, 0, lowest());
 }
 
-/* ─────────────────────────────────────────────────
-   CARD POOL
-   Each zone gets up to 2 DOM elements:
-     pool key idx       = the "primary" card
-     pool key idx+TOTAL = the "ghost" (wrap copy)
-   Both display the same zone. Only one is needed
-   at any moment but during the wrap seam both can
-   be visible simultaneously.
-───────────────────────────────────────────────── */
 // ── FAVORITES ── persisted in localStorage
 let savedFavorites = [];
 try { savedFavorites = JSON.parse(siteStorage.get('orion_favs') || '[]'); } catch(e) {}
@@ -4488,15 +4469,9 @@ function applyFavStyle(card, zone){
   }
 }
 
-// Update ALL pool copies of a zone's fav styling
-function refreshAllCopies(zone){
-  const total = filteredZones.length;
-  const idx = filteredZones.indexOf(zone);
-  if(idx === -1) return;
-  [idx, idx+total, idx+total*2].forEach(pk => {
-    const el = cardPool.get(pk);
-    if(el) applyFavStyle(el, zone);
-  });
+function refreshCard(zone){
+  const el = cardPool.get(filteredZones.indexOf(zone));
+  if(el) applyFavStyle(el, zone);
 }
 
 let holdTimer = null;
@@ -4516,6 +4491,7 @@ function makeCardEl(zone){
 
   const img = document.createElement('img');
   img.alt = zone.name;
+  img.draggable = false;   // or a click that slips a little picks the picture up instead
   const rawCover = zone.cover || '';
   img.dataset.src = rawCover.startsWith('http') ? rawCover
     : rawCover ? rawCover.replace('{COVER_URL}',coverURL).replace('{HTML_URL}',htmlURL) : '';
@@ -4585,7 +4561,7 @@ function makeCardEl(zone){
         else favorites.add(zone.id);
         saveFavorites();
         if(showFavsOnly) applySort();
-        else refreshAllCopies(zone);
+        else refreshCard(zone);
         try{ navigator.vibrate && navigator.vibrate(30); }catch(e){}
       }
     }
@@ -4609,107 +4585,64 @@ function makeCardEl(zone){
   return card;
 }
 
-function getCard(pk){
-  if(cardPool.has(pk)) return cardPool.get(pk);
-  const total = filteredZones.length;
-  // pk can be idx, idx+total, or idx+total*2 for the 3 wrap copies
-  const idx = pk % total;
-  const zone = filteredZones[idx];
-  if(!zone) return null;
-  const el = makeCardEl(zone);
-  cardPool.set(pk, el);
+function getCard(idx){
+  if(cardPool.has(idx)) return cardPool.get(idx);
+  const el = makeCardEl(filteredZones[idx]);
+  cardPool.set(idx, el);
   return el;
 }
 
 function layoutWorld(){
   cardPool.forEach(el=>el.remove());
   cardPool.clear();
-  rebuildCardLayout();
-  camX = 0; camY = 0; velX = 0; velY = 0;
-  // The old cards are gone, so the main loop must repaint even though the camera is still.
-  worldDirty = true;
+  camY = 0; velY = 0;
+  fitWall();
   countEl.textContent = filteredZones.length + ' ZONES';
 }
 
-function placeCard(pk, sx, sy){
-  const card = getCard(pk);
-  if(!card) return;
-  card.style.left = (sx|0) + 'px';
-  card.style.top  = (sy|0) + 'px';
-  card.style.display = '';
-  // Load image on first show
-  const img = card.querySelector('img[data-src]');
-  if(img){ img.src = img.dataset.src; delete img.dataset.src; }
-}
-
 function renderWorld(){
-  const total = filteredZones.length;
-  if(!total) return;
-
-  const rw = rowWidth();
-  const off = centerOffsetX();
-  const cy = camY;
-
-  // Featured cards occupy a 2x2 footprint, preserving the exact item order.
-  const rowMin = Math.max(0, Math.floor((cy - STEP_Y - PAD_TOP) / STEP_Y));
-  const rowMax = Math.min(layoutRowCount - 1, Math.floor((cy + H + STEP_Y - PAD_TOP) / STEP_Y));
-
-  const placed = new Set();
-
-  for(let idx = 0; idx < total; idx++){
-    const layout = cardLayouts[idx];
-    if(!layout) continue;
-    if(layout.row + layout.span < rowMin || layout.row > rowMax) continue;
-
-    const sy = PAD_TOP + layout.row * STEP_Y - cy;
-    const wx = layout.col * STEP_X + off;
-    const rawSX = wx - mod(camX, rw);
-    const visualW = CARD_W;
-
-    // Keep the initial viewport clean: cards are rendered once in their real
-    // positions. Wrap copies are only added when the camera actually crosses
-    // the horizontal world boundary. This prevents the duplicate cards that
-    // were appearing on the far left/right edges of the screen.
-    const copies = [rawSX - rw, rawSX, rawSX + rw];
-
-    for(let ci = 0; ci < copies.length; ci++){
-      const sx = copies[ci];
-      if(sx + visualW < -STEP_X || sx > W + STEP_X) continue;
-
-      const pk = idx + total * ci;
-      placeCard(pk, sx, sy);
-      placed.add(pk);
+  cardLayouts.forEach((spot, idx) => {
+    const y = spot.y - camY;
+    if(y + spot.h < -60 || y > H + 60){
+      if(cardPool.has(idx)) cardPool.get(idx).style.display = 'none';
+      return;
     }
-  }
-
-  cardPool.forEach((el, pk) => {
-    if(!placed.has(pk)) el.style.display = 'none';
+    const card = getCard(idx);
+    card.style.left = Math.round(spot.x / wallSize) + 'px';
+    card.style.top  = Math.round(y / wallSize) + 'px';
+    card.style.display = '';
+    // Load image on first show
+    const img = card.querySelector('img[data-src]');
+    if(img){ img.src = img.dataset.src; delete img.dataset.src; }
   });
 }
 
-/* ── INPUT ── */
-function hideHint(){hintEl.classList.add('gone');}
+/* ── INPUT ── only while the wall is too tall for the screen */
+function scrollWall(by){
+  camY += by; velY = by;
+  clampCamY();
+  svy = -by*1.8;
+  worldDirty = true;
+}
+function grabWall(y){
+  dragMoved = false;
+  if(!wallScrolls) return;
+  isDragging = true; velY = 0; lastMY = y;
+}
+function dragWall(y){
+  if(!isDragging) return;
+  const dy = y - lastMY;
+  if(Math.abs(dy) > 3) dragMoved = true;
+  lastMY = y;
+  scrollWall(-dy);
+}
 
 stageEl.addEventListener('mousedown',e=>{
   if(e.button!==0)return;
-  isDragging=true;dragMoved=false;velX=0;velY=0;
-  lastMX=e.clientX;lastMY=e.clientY;
+  grabWall(e.clientY);
   stageEl.classList.add('dragging');
-  hideHint();
 },{passive:true});
-
-window.addEventListener('mousemove',e=>{
-  if(!isDragging)return;
-  const dx=e.clientX-lastMX, dy=e.clientY-lastMY;
-  if(Math.abs(dx)>3||Math.abs(dy)>3) dragMoved=true;
-  camX = mod(camX - dx, rowWidth());
-  camY -= dy;
-  clampCamY();
-  velX=-dx; velY=-dy;
-  svx=dx*1.8; svy=dy*1.8;
-  lastMX=e.clientX; lastMY=e.clientY;
-  worldDirty=true;
-},{passive:true});
+window.addEventListener('mousemove',e=>dragWall(e.clientY),{passive:true});
 
 window.addEventListener('mouseup',()=>{
   isDragging=false;
@@ -4729,33 +4662,13 @@ window.addEventListener('pointercancel',()=>{
   stageEl.classList.remove('dragging');
 },{passive:true});
 
-stageEl.addEventListener('touchstart',e=>{
-  isDragging=true;dragMoved=false;velX=0;velY=0;
-  lastMX=e.touches[0].clientX;lastMY=e.touches[0].clientY;
-  hideHint();
-},{passive:true});
-stageEl.addEventListener('touchmove',e=>{
-  if(!isDragging)return;
-  const dx=e.touches[0].clientX-lastMX, dy=e.touches[0].clientY-lastMY;
-  if(Math.abs(dx)>3||Math.abs(dy)>3) dragMoved=true;
-  camX=mod(camX-dx,rowWidth()); camY-=dy;
-  clampCamY();
-  velX=-dx;velY=-dy;
-  svx=dx*1.8;svy=dy*1.8;
-  lastMX=e.touches[0].clientX;lastMY=e.touches[0].clientY;
-  worldDirty=true;
-},{passive:true});
+stageEl.addEventListener('touchstart',e=>grabWall(e.touches[0].clientY),{passive:true});
+stageEl.addEventListener('touchmove',e=>dragWall(e.touches[0].clientY),{passive:true});
 stageEl.addEventListener('touchend',()=>{isDragging=false;},{passive:true});
 
 stageEl.addEventListener('wheel',e=>{
   e.preventDefault();
-  camX=mod(camX-e.deltaX,rowWidth());
-  camY+=e.deltaY;
-  clampCamY();
-  velX=-e.deltaX;velY=e.deltaY;
-  svx=-e.deltaX*1.5;svy=-e.deltaY*1.5;
-  worldDirty=true;
-  hideHint();
+  if(wallScrolls && e.deltaY) scrollWall(e.deltaY);
 },{passive:false});
 
 /* ═══════════════════════════════════════════════════
@@ -4789,19 +4702,13 @@ function mainLoop(){
     ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-p.vx*3,p.y-p.vy*3);
     ctx.strokeStyle=P_COLORS[p.ci]+a+')';ctx.lineWidth=p.r;ctx.stroke();
   }
-  svx*=.84;svy*=.84;
+  svy*=.84;
 
   // Inertia
-  if(!isDragging){
-    camX=mod(camX+velX,rowWidth()); camY+=velY;
-    velX*=.94; velY*=.94;
-    // X wraps freely — no clamp needed
-    // Y soft bounce at top/bottom only
-    const maxY=Math.max(0,worldHeight()-H);
-    if(camY<0){camY*=.7;velY*=.5;}
-    if(camY>maxY){camY=maxY+(camY-maxY)*.7;velY*=.5;}
+  if(wallScrolls && !isDragging && Math.abs(velY)>.02){
+    camY+=velY; velY*=.94;
     clampCamY();
-    if(Math.abs(velX)>.02 || Math.abs(velY)>.02) worldDirty=true;
+    worldDirty=true;
   }
 
   if(worldDirty){ renderWorld(); worldDirty=false; }
@@ -18641,6 +18548,28 @@ window.__idkggClicker = {
 <script id="idk-ulog-data" type="application/json">
 [
   {
+    "version": "v50",
+    "date": "2026-12-23",
+    "dateLabel": "23 Dec 2026",
+    "groups": [
+      {
+        "name": "Home page",
+        "icon": "🖥️",
+        "color": "#8fd3ff",
+        "items": [
+          {
+            "id": "v50-01",
+            "icon": "🖥️",
+            "color": "#8fd3ff",
+            "title": "No more scrolling",
+            "tag": "Changed",
+            "body": "Every game now fits on one screen, and nothing slides sideways or repeats at the edges. On a phone you can still swipe up and down."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "v49",
     "date": "2026-12-23",
     "dateLabel": "23 Dec 2026",
@@ -20568,7 +20497,7 @@ window.__idkggClicker = {
       if(type === 'click') caught = false;
     }, true);
   });
-  // Scrolling over the tree or the snow still scrolls the games.
+  // On a phone the wall of games scrolls, over the tree and the snow too.
   [fir, pile].forEach(function(el){
     el.addEventListener('wheel', function(e){ e.preventDefault(); wall.dispatchEvent(new WheelEvent('wheel', { deltaX: e.deltaX, deltaY: e.deltaY, deltaMode: e.deltaMode, cancelable: true })); }, { passive: false });
   });
@@ -20598,6 +20527,7 @@ window.__idkggClicker = {
     while(flakes.length < wanted) flakes.push(flake(true));
     flakes.length = wanted;
     drift();
+    X.fitted();
   }
   let last = 0, running = 0, late = 0, frames = 0;
   function tick(now){
@@ -20644,7 +20574,7 @@ window.__idkggClicker = {
     const up = X.on && shown;
     root.classList.toggle('up', up);
     if(!X.on) X.room = 0;
-    if(up) fit();
+    if(up) fit(); else X.fitted();
     if(up && !running){ last = performance.now(); running = requestAnimationFrame(tick); }
     if(!up && running){ cancelAnimationFrame(running); running = 0; bits.length = 0; }
   }
