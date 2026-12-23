@@ -1933,6 +1933,10 @@ body.ultra-save body::after{display:none !important}
 .gcard.featured:hover{animation:none!important;}
 .gcard.featured:hover::before{animation-duration:1.35s;filter:blur(.1px);}
 .gcard.featured:hover .gcard-inner{transform:translateY(-5px) scale(1.055)!important;border-color:#d0fff5!important;box-shadow:0 0 0 1px rgba(32,230,255,.48),0 0 36px rgba(32,230,255,.42),0 0 70px rgba(57,229,140,.18),0 16px 34px rgba(0,0,0,.5),inset 0 0 30px rgba(57,229,140,.12)!important;}
+/* The glow stays lit but moves only under the mouse: six cards animating for ever made the page slow. */
+.gcard.featured:not(:hover),.gcard.featured:not(:hover)::before,.gcard.featured:not(:hover)::after,
+.gcard.featured:not(:hover) .gcard-inner::before,.gcard.featured:not(:hover) .gcard-inner::after,
+.gcard.featured:not(:hover) .feat-badge{animation:none!important}
 @keyframes featuredSpin{to{transform:rotate(360deg)}}
 @keyframes featuredSweep{0%{background-position:-240% 0,0 0,0 0,0 0}100%{background-position:240% 0,0 0,0 0,0 0}}
 @keyframes featuredPulse{0%,100%{opacity:.52;transform:scaleX(.92)}50%{opacity:1;transform:scaleX(1)}}
@@ -2815,7 +2819,7 @@ html.xmas .feat-badge,html.xmas .gcard.featured .feat-badge{background:var(--ber
 html.xmas #statusBar{z-index:19}                         /* the snow can bury it */
 #xmasLights{position:fixed;z-index:49;left:0;right:0;height:54px;pointer-events:none}
 #xmasLights i{position:absolute;inset:0;background:var(--xmas-wire) 0 0/240px 54px repeat-x}
-#xmasLights i+i{background-image:var(--xmas-lit-a);animation:xmasGlow 2.4s ease-in-out infinite alternate}
+#xmasLights i+i{background-image:var(--xmas-lit-a);animation:xmasGlow 2.4s steps(6) infinite alternate}
 #xmasLights i+i+i{background-image:var(--xmas-lit-b);animation-delay:-2.4s}
 @keyframes xmasGlow{0%,25%{opacity:1}75%,100%{opacity:.35}}
 #xmasTree{position:fixed;z-index:20;right:max(10px,1.6vw);width:clamp(112px,17vw,226px);height:auto;overflow:visible;pointer-events:none;
@@ -4236,22 +4240,18 @@ function saveImageForStorage(file, done){
 const canvas = document.getElementById('starCanvas');
 const ctx = canvas.getContext('2d',{alpha:false});
 let W=0,H=0;
-let nebulaCache=null,starCache=null;
 const STAR_COUNT=55;
-const bgStars=[];
-const starAlphas=new Float32Array(STAR_COUNT);
-const P_COLORS=['rgba(0,229,255,','rgba(180,79,255,'];
-const particles=[];
-const MAX_P=8;
-let svy=0; // star velocity (fed from scrolling)
-let tick=0;
-/* Avoid rebuilding every card on frames where the camera did not move. */
-let worldDirty=true;
 
-function bakeNebula(){
-  const nc=document.createElement('canvas');
-  nc.width=W;nc.height=H;
-  const c=nc.getContext('2d');
+/* Painted once, then left alone: repainting the whole screen every frame was
+   most of what made the page slow. */
+function paintSky(){
+  paintNebula(ctx);
+  for(let i=0;i<STAR_COUNT;i++){
+    ctx.beginPath();ctx.arc(Math.random()*W,Math.random()*H,Math.random()*1.4+0.2,0,6.2832);
+    ctx.fillStyle=`rgba(255,255,255,${Math.random()*0.5+0.1})`;ctx.fill();
+  }
+}
+function paintNebula(c){
   if(window.__idkXmas && __idkXmas.on){              // a winter night, with firs along the horizon
     const sky=c.createLinearGradient(0,0,0,H);
     sky.addColorStop(0,'#081424');sky.addColorStop(1,'#1b3a5c');
@@ -4264,7 +4264,6 @@ function bakeNebula(){
       }
       c.fill();
     });
-    nebulaCache=nc;
     return;
   }
   c.fillStyle='#010208';c.fillRect(0,0,W,H);
@@ -4274,41 +4273,15 @@ function bakeNebula(){
   const g2=c.createRadialGradient(W*.82,H*.72,0,W*.82,H*.72,W*.30);
   g2.addColorStop(0,'rgba(0,229,255,0.07)');g2.addColorStop(1,'transparent');
   c.fillStyle=g2;c.fillRect(0,0,W,H);
-  nebulaCache=nc;
-}
-function bakeStars(){
-  bgStars.length=0;
-  const sc=document.createElement('canvas');sc.width=W;sc.height=H;
-  const c=sc.getContext('2d');
-  for(let i=0;i<STAR_COUNT;i++){
-    const x=Math.random()*W,y=Math.random()*H,r=Math.random()*1.4+0.2,a=Math.random()*0.5+0.1;
-    bgStars.push({x,y,r,base:a,speed:Math.random()*70+20,phase:Math.random()*6.28});
-    c.beginPath();c.arc(x,y,r,0,6.2832);c.fillStyle=`rgba(255,255,255,${a})`;c.fill();
-  }
-  starCache=sc;
-}
-function spawnParticles(){
-  const speed=Math.abs(svy);
-  if(speed<1.5||particles.length>=MAX_P)return;
-  const count=Math.min(Math.ceil(speed*.18),2);
-  for(let i=0;i<count;i++){
-    particles.push({
-      x:Math.random()*W,y:Math.random()*H,
-      vx:0,
-      vy:Math.sign(svy)*(Math.random()*speed*.5+.8),
-      life:1,decay:Math.random()*.028+.016,
-      r:Math.random()*1.8+.5,ci:Math.random()>.55?0:1
-    });
-  }
 }
 function resize(){
   W=canvas.width=window.innerWidth;
   H=canvas.height=window.innerHeight;
-  bakeNebula();bakeStars();
+  paintSky();
 }
 resize();
 if(window.__idkXmas) {
-  __idkXmas.changed(()=>{ bakeNebula(); applyThemeHue(getThemeHue()); worldDirty=true; });
+  __idkXmas.changed(()=>{ paintSky(); applyThemeHue(getThemeHue()); });
   __idkXmas.fitted=()=>fitWall();   // the tree and the snow have taken their places
 }
 window.addEventListener('resize',()=>{
@@ -4415,7 +4388,7 @@ function fitWall(){
   stageEl.style.width = stageEl.style.height = 100 / wallSize + '%';
   if(!wallScrolls) isDragging = false;
   clampCamY();
-  worldDirty = true;
+  wake();
 }
 
 // Card pool — one DOM element per zone index (reused, never destroyed on scroll)
@@ -4621,8 +4594,7 @@ function renderWorld(){
 function scrollWall(by){
   camY += by; velY = by;
   clampCamY();
-  svy = -by*1.8;
-  worldDirty = true;
+  wake();
 }
 function grabWall(y){
   dragMoved = false;
@@ -4645,6 +4617,7 @@ stageEl.addEventListener('mousedown',e=>{
 window.addEventListener('mousemove',e=>dragWall(e.clientY),{passive:true});
 
 window.addEventListener('mouseup',()=>{
+  if(isDragging) wake();   // glide on
   isDragging=false;
   // dragMoved stays set: the card's click fires after mouseup and has to see it.
   // The next mousedown/touchstart resets it.
@@ -4653,6 +4626,7 @@ window.addEventListener('mouseup',()=>{
 
 // Belt-and-suspenders: also catch pointerup/pointercancel at window level
 window.addEventListener('pointerup',()=>{
+  if(isDragging) wake();
   isDragging=false;
   stageEl.classList.remove('dragging');
 },{passive:true});
@@ -4664,7 +4638,7 @@ window.addEventListener('pointercancel',()=>{
 
 stageEl.addEventListener('touchstart',e=>grabWall(e.touches[0].clientY),{passive:true});
 stageEl.addEventListener('touchmove',e=>dragWall(e.touches[0].clientY),{passive:true});
-stageEl.addEventListener('touchend',()=>{isDragging=false;},{passive:true});
+stageEl.addEventListener('touchend',()=>{isDragging=false;wake();},{passive:true});
 
 stageEl.addEventListener('wheel',e=>{
   e.preventDefault();
@@ -4674,45 +4648,18 @@ stageEl.addEventListener('wheel',e=>{
 /* ═══════════════════════════════════════════════════
    MAIN LOOP
 ═══════════════════════════════════════════════════ */
+let awake = 0;
+function wake(){ if(!awake) awake = requestAnimationFrame(mainLoop); }
+// Runs only while something is moving, and sleeps the rest of the time.
 function mainLoop(){
-  tick++;
-
-  // Canvas
-  ctx.drawImage(nebulaCache,0,0);
-  if(tick%2===0){
-    for(let i=0;i<STAR_COUNT;i++){
-      const s=bgStars[i];
-      starAlphas[i]=Math.sin(tick/s.speed+s.phase)*s.base*0.4;
-    }
-  }
-  ctx.drawImage(starCache,0,0);
-  for(let i=0;i<STAR_COUNT;i++){
-    const a=starAlphas[i];if(a<0.04)continue;
-    const s=bgStars[i];
-    ctx.beginPath();ctx.arc(s.x,s.y,s.r+.4,0,6.2832);
-    ctx.fillStyle=`rgba(255,255,255,${a})`;ctx.fill();
-  }
-  spawnParticles();
-  ctx.lineCap='round';
-  for(let i=particles.length-1;i>=0;i--){
-    const p=particles[i];
-    p.x+=p.vx;p.y+=p.vy;p.life-=p.decay;
-    if(p.life<=0||p.x<-10||p.x>W+10||p.y<-10||p.y>H+10){particles.splice(i,1);continue;}
-    const a=p.life*.8;
-    ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-p.vx*3,p.y-p.vy*3);
-    ctx.strokeStyle=P_COLORS[p.ci]+a+')';ctx.lineWidth=p.r;ctx.stroke();
-  }
-  svy*=.84;
-
+  awake = 0;
   // Inertia
   if(wallScrolls && !isDragging && Math.abs(velY)>.02){
     camY+=velY; velY*=.94;
     clampCamY();
-    worldDirty=true;
+    wake();
   }
-
-  if(worldDirty){ renderWorld(); worldDirty=false; }
-  requestAnimationFrame(mainLoop);
+  renderWorld();
 }
 
 /* ═══════════════════════════════════════════════════
@@ -5696,7 +5643,7 @@ applyThemeHue(getThemeHue());
 const __nativeToDataURL = HTMLCanvasElement.prototype.toDataURL;
 HTMLCanvasElement.prototype.toDataURL=function(){return '';};
 window.addEventListener('beforeunload',e=>{e.preventDefault();e.returnValue='';});
-mainLoop();
+wake();
 listZones();
 
 /* ═══════════════════════════════════════════════════
@@ -18547,6 +18494,28 @@ window.__idkggClicker = {
      ══════════════════════════════════════════════════════════════════════════ -->
 <script id="idk-ulog-data" type="application/json">
 [
+  {
+    "version": "v51",
+    "date": "2026-12-23",
+    "dateLabel": "23 Dec 2026",
+    "groups": [
+      {
+        "name": "Speed",
+        "icon": "⚡",
+        "color": "#ffd166",
+        "items": [
+          {
+            "id": "v51-01",
+            "icon": "⚡",
+            "color": "#ffd166",
+            "title": "Less lag",
+            "tag": "Faster",
+            "body": "The home page does far less work in the background, which helps most on slow computers. The glow on featured games now moves when you point at them."
+          }
+        ]
+      }
+    ]
+  },
   {
     "version": "v50",
     "date": "2026-12-23",
