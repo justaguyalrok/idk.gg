@@ -2768,6 +2768,175 @@ button.chat-side-main:focus-visible{outline:2px solid var(--pulsar);outline-offs
 
 
 
+<style id="idk-xmas-style">
+/* Everything here waits for html.xmas, so it is all gone when Christmas is off. */
+#xmas{display:none}
+html.xmas #xmas.up{display:block}
+html.xmas{--night:#0c1a2e;--fir:#12392b;--berry:#c8283c;--candle:#ffcf70;--frost:#eaf4fb}
+
+/* the bars: berry ribbon with a candlelit edge */
+html.xmas #hud{background:linear-gradient(180deg,#8e1a2b,#6f1322) !important;border-bottom:2px solid var(--candle) !important}
+html.xmas #footer{background:#6f1322 !important;border-top:2px solid var(--candle) !important}
+html.xmas #footer a{color:rgba(255,255,255,.78)}
+html.xmas #footer a:hover{color:var(--candle) !important}
+html.xmas .zone-header{background:#7d1626 !important;border-bottom:2px solid var(--candle)}
+
+/* windows: fir, with a string of lights under the heading */
+html.xmas .popup,html.xmas #shareModalBox,html.xmas #usernameGate .username-card,html.xmas #idkShopPanel,html.xmas #idkLbPanel,html.xmas #idkUpdateLog,html.xmas #ncRoot .panel,html.xmas #ncRoot #gameClicker .ck-panel{background:linear-gradient(180deg,#143f30,#0d2a20) !important;border-color:rgba(255,207,112,.45) !important}
+html.xmas .popup-header,html.xmas #idkShopHead,html.xmas #idkLbHead{position:relative}
+html.xmas .popup-header,html.xmas #idkShopHead,html.xmas #idkLbHead,html.xmas #ncRoot .topbar{background:#7d1626 !important;border-bottom-color:var(--candle) !important}
+html.xmas .popup-header::after,html.xmas #idkShopHead::after,html.xmas #idkLbHead::after,html.xmas #ncRoot .topbar::after,html.xmas #loader::before,html.xmas #usernameGate::before,html.xmas #idkUlogShell::before{
+  content:"";position:absolute;z-index:3;left:0;right:0;top:100%;height:27px;pointer-events:none;
+  background:var(--xmas-lights) 0 0/120px 27px repeat-x}
+html.xmas #loader::before,html.xmas #usernameGate::before,html.xmas #idkUlogShell::before{top:0}
+html.xmas #loader::before,html.xmas #usernameGate::before{height:54px;background-size:240px 54px}
+html.xmas #loader{background:linear-gradient(180deg,#081424,#1b3a5c) !important}
+html.xmas .popup:not(.chat-mode) #popupBody,html.xmas #idkShopBody,html.xmas #idkLbBody{padding-top:2.1rem}
+html.xmas #ncRoot .topbar{margin-bottom:28px}
+html.xmas #ncRoot .btn:not(.ghost){background:linear-gradient(180deg,#e0384c,#b01f33);color:#fff;box-shadow:0 8px 22px -10px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.18) inset}
+html.xmas #ncRoot .topbar .logo *{color:var(--frost);text-shadow:none}
+
+/* the games: snow settled on every card, candy cane round the featured ones */
+html.xmas .gcard::after,html.xmas .gcard.featured::after{
+  content:"";display:block;position:absolute;z-index:1;left:-3px;right:-3px;top:-8px;bottom:auto;height:24px;
+  opacity:1;filter:none;border-radius:0;animation:none !important;pointer-events:none;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 156 24' preserveAspectRatio='none'%3E%3Cpath d='M3 15C-2 8 6 2 16 4C26-1 42 1 52 3C66-1 84 0 94 3C108-1 128 0 138 4C150 2 159 8 153 15C151 21 145 20 142 15C137 11 130 12 127 16C123 22 116 20 113 14C104 10 94 11 88 14C85 24 77 23 74 15C66 10 54 11 47 14C44 20 37 20 34 14C28 11 20 12 16 16C13 21 5 21 3 15Z' fill='%23bcd2e4'/%3E%3Cpath d='M3 12C-1 6 7 1 16 3C26-1 42 0 52 2C66-1 84-1 94 2C108-1 128-1 138 3C149 1 158 6 153 12C151 18 145 17 142 12C137 8 130 9 127 13C123 19 116 17 113 11C104 7 94 8 88 11C85 21 77 20 74 12C66 7 54 8 47 11C44 17 37 17 34 11C28 8 20 9 16 13C13 18 5 18 3 12Z' fill='%23f6fbff'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat}
+html.xmas .gcard.featured{animation:none !important;filter:none !important}
+html.xmas .gcard.featured::before{
+  inset:-6px;z-index:-1;border-radius:19px;opacity:1;filter:none;animation:none !important;transform:none;-webkit-mask:none;mask:none;
+  background:repeating-linear-gradient(45deg,var(--berry) 0 9px,var(--frost) 9px 18px);box-shadow:0 4px 14px rgba(0,0,0,.4)}
+html.xmas .gcard.featured .gcard-inner{border-color:transparent !important}
+html.xmas .feat-badge,html.xmas .gcard.featured .feat-badge{background:var(--berry) !important;border-color:var(--candle) !important;color:#fff !important;text-shadow:none !important}
+
+/* the scene */
+html.xmas #statusBar{z-index:19}                         /* the snow can bury it */
+#xmasLights{position:fixed;z-index:49;left:0;right:0;height:54px;pointer-events:none}
+#xmasLights i{position:absolute;inset:0;background:var(--xmas-wire) 0 0/240px 54px repeat-x}
+#xmasLights i+i{background-image:var(--xmas-lit-a);animation:xmasGlow 2.4s ease-in-out infinite alternate}
+#xmasLights i+i+i{background-image:var(--xmas-lit-b);animation-delay:-2.4s}
+@keyframes xmasGlow{0%,25%{opacity:1}75%,100%{opacity:.35}}
+#xmasTree{position:fixed;z-index:20;right:max(10px,1.6vw);width:clamp(112px,17vw,226px);height:auto;overflow:visible;pointer-events:none;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#xmasTree .hit{pointer-events:auto}
+#xmasTree .orn{cursor:pointer;pointer-events:auto}
+#xmasTree .orn g{transform-box:fill-box;transform-origin:50% 0;animation:xmasHang .55s cubic-bezier(.3,1.6,.5,1) both}
+#xmasTree .orn.broken{cursor:default}
+#xmasTree .orn.broken g{display:none}
+@keyframes xmasHang{from{transform:scale(0)}to{transform:none}}
+#xmasPile{position:fixed;z-index:21;left:0;width:100%;pointer-events:none;overflow:visible;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#xmasPile path{pointer-events:auto;cursor:pointer}
+#xmasSnow{position:fixed;z-index:22;inset:0;pointer-events:none}
+.settings-note{margin:-.35rem 0 1.3rem;font-size:.74rem;line-height:1.4;color:rgba(255,255,255,.6)}
+</style>
+<script id="idk-xmas-paint">
+/* ══ CHRISTMAS ══
+   On for everybody until they turn it off in Settings. This half recolours the
+   site as it loads: rules keep their shape and only their colours change, so
+   turning it off puts back exactly what was there. The other half, at the end of
+   the page, is the lights, the tree and the snow.
+
+   When the season is over, set FESTIVE to false and all of it is gone. */
+window.__idkXmas = (function(){
+  const FESTIVE = true, OFF = 'idkgg_xmas_off_v1';
+  // Bought frames, rank badges and shop samples mean something in their own colours.
+  const LEAVE_SHEET = 'idk-pfp-cosmetics', LEAVE_RULE = /idk-pfp-|rank-badge|swatch|rank-sw|data-frame/;
+  const before = new Map(), seen = new Map(), watchers = [];
+  let on = false;
+  try{ on = FESTIVE && localStorage.getItem(OFF) !== '1'; }catch(e){ on = FESTIVE; }
+
+  function mix(h, s, l){
+    const a = s * Math.min(l, 1 - l);
+    return [0, 8, 4].map(function(n){ const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); });
+  }
+  function festive(r, g, b){
+    const hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo, l = (hi + lo) / 510;
+    if(d < 3) return null;
+    const s = d / 255 / (1 - Math.abs(2 * l - 1));
+    const h = 60 * (hi === r ? ((g - b) / d + 6) % 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4);
+    if(l < .2){                                              // surfaces: fir, winter night, wine
+      const up = l * 1.15 + .045;
+      return h >= 90 && h < 200 ? mix(158, .48, up) : h >= 200 && h < 262 ? mix(214, .46, up) : h >= 262 && h < 345 ? mix(350, .5, up) : null;
+    }
+    if(s < .12) return null;
+    if(h >= 90 && h < 165) return mix(42, 1, Math.max(l, .7));                   // neon green: candlelight
+    if(h >= 165 && h < 215) return mix(205, .72, Math.max(l, .84));              // cyan: frost
+    if(h >= 255 && h < 345) return mix(353, .74, Math.min(.68, Math.max(l, .5))); // purple and pink: berry
+    return null;
+  }
+  function swap(token, hex, r, g, b){
+    if(seen.has(token)) return seen.get(token);
+    let out = token;
+    if(hex){
+      const full = hex.length < 5 ? hex.replace(/./g, '$&$&') : hex;
+      const c = festive(parseInt(full.slice(0, 2), 16), parseInt(full.slice(2, 4), 16), parseInt(full.slice(4, 6), 16));
+      if(c) out = '#' + c.map(function(v){ return v.toString(16).padStart(2, '0'); }).join('') + full.slice(6);
+    } else {
+      const c = festive(+r, +g, +b);
+      if(c) out = token.slice(0, token.indexOf('(') + 1) + c.join(',');
+    }
+    seen.set(token, out);
+    return out;
+  }
+  function recolour(css, only){
+    return css.replace(/([^{}]*)\{([^{}]*)\}/g, function(all, rule, body){
+      if(LEAVE_RULE.test(rule) || only && !only.test(rule)) return all;
+      return rule + '{' + body.replace(/#([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])|rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/gi, swap) + '}';
+    });
+  }
+
+  /* One repeating stretch of the string of lights: red, green, red, green. */
+  function lights(pick){
+    const at = [], colours = ['#ff3347', '#35d26b'];
+    for(let i = 0; i < 8; i++){ const t = (i % 4) / 4 + .125; at.push([Math.floor(i / 4) * 120 + t * 120, 3 + 60 * t * (1 - t)]); }
+    const bulbs = at.map(function(p, i){
+      const c = colours[i % 2], lit = pick === 'all' || pick === i % 2, x = p[0], y = p[1];
+      if(pick !== 'wire' && !lit) return '';
+      return '<g transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') scale(1.35)">'
+        + (lit ? '<circle cy="9" r="15" fill="url(#g' + i % 2 + ')"/>' : '')
+        + '<path d="M-3.6 4C-5.6 8-4 14.5 0 17C4 14.5 5.6 8 3.6 4Z" fill="' + c + '"' + (lit ? '' : ' opacity=".38"') + '/>'
+        + (lit ? '<path d="M-1.6 6.5Q-2.4 9-1.2 11.5" stroke="#fff" stroke-width="1.3" fill="none" stroke-linecap="round" opacity=".8"/>' : '')
+        + '<rect x="-3" y="-.5" width="6" height="5" rx="1" fill="#0b2a1f"/></g>';
+    }).join('');
+    const glow = colours.map(function(c, i){ return '<radialGradient id="g' + i + '"><stop stop-color="' + c + '" stop-opacity=".75"/><stop offset="1" stop-color="' + c + '" stop-opacity="0"/></radialGradient>'; }).join('');
+    const wire = pick === 'wire' || pick === 'all' ? '<path d="M0 3Q60 33 120 3Q180 33 240 3" fill="none" stroke="#3a7a58" stroke-width="2"/>' : '';
+    return 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="54" viewBox="0 0 240 54"><defs>' + glow + '</defs>' + wire + bulbs + '</svg>') + '")';
+  }
+
+  function paint(){
+    const page = document.documentElement;
+    document.querySelectorAll('style').forEach(function(el){
+      if(el.id === 'idk-xmas-style') return;
+      if(!before.has(el)){ if(!on) return; before.set(el, el.textContent); }
+      const css = on ? recolour(before.get(el), el.id === LEAVE_SHEET && /\.idk-cos/) : before.get(el);
+      if(el.textContent !== css) el.textContent = css;
+    });
+    page.classList.toggle('xmas', on);
+    if(on && !page.style.getPropertyValue('--xmas-lights')){
+      page.style.setProperty('--xmas-wire', lights('wire'));
+      page.style.setProperty('--xmas-lit-a', lights(0));
+      page.style.setProperty('--xmas-lit-b', lights(1));
+      page.style.setProperty('--xmas-lights', lights('all'));
+    }
+  }
+  paint();
+  document.addEventListener('DOMContentLoaded', paint);   // the sheets further down the page
+
+  const x = {
+    get on(){ return on; },
+    room: 0,                                              // how much taller the page is, to clear the snow
+    season: FESTIVE,
+    scene: function(){},
+    changed: function(f){ watchers.push(f); },
+    set: function(v){
+      on = FESTIVE && !!v;
+      try{ if(on) localStorage.removeItem(OFF); else localStorage.setItem(OFF, '1'); }catch(e){}
+      paint();
+      watchers.forEach(function(f){ try{ f(on); }catch(e){} });
+    },
+  };
+  return x;
+})();
+</script>
 </head>
 <body>
 
@@ -4080,6 +4249,21 @@ function bakeNebula(){
   const nc=document.createElement('canvas');
   nc.width=W;nc.height=H;
   const c=nc.getContext('2d');
+  if(window.__idkXmas && __idkXmas.on){              // a winter night, with firs along the horizon
+    const sky=c.createLinearGradient(0,0,0,H);
+    sky.addColorStop(0,'#081424');sky.addColorStop(1,'#1b3a5c');
+    c.fillStyle=sky;c.fillRect(0,0,W,H);
+    [['#17324f',.30,46],['#122a43',.19,64]].forEach(([fill,high,wide],k)=>{
+      c.fillStyle=fill;c.beginPath();
+      for(let x=-wide,i=0;x<W+wide;x+=wide*.62,i++){
+        const tall=H*high*(.62+.38*Math.abs(Math.sin(i*1.9+k*2)));
+        c.moveTo(x,H);c.lineTo(x+wide/2,H-tall);c.lineTo(x+wide,H);
+      }
+      c.fill();
+    });
+    nebulaCache=nc;
+    return;
+  }
   c.fillStyle='#010208';c.fillRect(0,0,W,H);
   const g1=c.createRadialGradient(W*.18,H*.28,0,W*.18,H*.28,W*.36);
   g1.addColorStop(0,'rgba(180,79,255,0.07)');g1.addColorStop(1,'transparent');
@@ -4121,6 +4305,7 @@ function resize(){
   bakeNebula();bakeStars();
 }
 resize();
+if(window.__idkXmas) __idkXmas.changed(()=>{ bakeNebula(); applyThemeHue(getThemeHue()); worldDirty=true; });
 window.addEventListener('resize',()=>{
   resize();
   COLS=fitCols();
@@ -4175,7 +4360,7 @@ function centerOffsetX() { return Math.max(0, Math.round((W - rowWidth()) / 2));
 
 // Total world height
 function worldHeight() {
-  return layoutRowCount * STEP_Y + PAD_TOP + 60;
+  return layoutRowCount * STEP_Y + PAD_TOP + 60 + (window.__idkXmas ? __idkXmas.room : 0);
 }
 
 // Camera — camX is unbounded (wraps), camY is clamped
@@ -4976,8 +5161,8 @@ const zoneViewer=document.getElementById('zoneViewer');
 let zoneFrame=document.getElementById('zoneFrame');
 
 const menuEls=['hud','footer','statusBar','stage'];
-function hideMenu(){menuEls.forEach(id=>{const el=document.getElementById(id);if(el)el.style.display='none';});canvas.style.display='none';}
-function showMenu(){menuEls.forEach(id=>{const el=document.getElementById(id);if(el)el.style.display='';});canvas.style.display='';}
+function hideMenu(){menuEls.forEach(id=>{const el=document.getElementById(id);if(el)el.style.display='none';});canvas.style.display='none';if(window.__idkXmas)__idkXmas.scene(false);}
+function showMenu(){menuEls.forEach(id=>{const el=document.getElementById(id);if(el)el.style.display='';});canvas.style.display='';if(window.__idkXmas)__idkXmas.scene(true);}
 /* The casino module lives in its own IIFE, so it cannot call showMenu()
    directly. This hook is how it restores the launcher shell on close. */
 window.__idkggRestoreShell = function(){ try{ showMenu(); }catch(e){} };
@@ -5357,17 +5542,31 @@ function overlayClick(e){if(e.target===popupOverlay)closePopup();}
 function cloakName(v){document.title=(v+'').trim()||'IDK.GG';}
 function cloakIcon(url){const l=document.querySelector("link[rel~='icon']");l.href=(url+'').trim()||"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2301070a'/%3E%3C/svg%3E";document.head.appendChild(l);}
 function applyPreset(title,icon){cloakName(title);cloakIcon(icon);const t=document.getElementById('ct');if(t)t.value=title;const i=document.getElementById('ci');if(i)i.value=icon;}
-function openSettings(){showPopup('SETTINGS',
-  `<div class="settings-slider-row">`
+function setChristmas(on){
+  __idkXmas.set(on);
+  const slider=document.getElementById('hueSlider'), note=document.getElementById('hueNote');
+  if(slider) slider.disabled=on;
+  if(note) note.hidden=!on;
+}
+function openSettings(){const xmas=!!(window.__idkXmas && __idkXmas.on);showPopup('SETTINGS',
+  (window.__idkXmas && __idkXmas.season ? `<div class="settings-toggle-row">`
+    +`<label for="xmasToggle">🎄 Christmas Theme</label>`
+    +`<label class="toggle-switch">`
+      +`<input type="checkbox" id="xmasToggle" ${xmas ? 'checked' : ''} onchange="setChristmas(this.checked)">`
+      +`<span class="toggle-slider"></span>`
+    +`</label>`
+  +`</div>` : '')
+  +`<div class="settings-slider-row">`
     +`<div class="slider-label-row"><label style="margin:0">🔊 Notification Volume</label><span class="slider-val" id="volumeVal">${Math.round(getChatVolume()*100)}%</span></div>`
     +`<input type="range" id="volumeSlider" min="0" max="2" step="0.05" value="${getChatVolume()}"`
       +` oninput="setChatVolume(this.value);document.getElementById('volumeVal').textContent=Math.round(this.value*100)+'%'">`
   +`</div>`
   +`<div class="settings-slider-row">`
     +`<div class="slider-label-row"><label style="margin:0">🎨 Site Color</label><span class="slider-val" id="hueVal">${Math.round(getThemeHue())}°</span></div>`
-    +`<input type="range" id="hueSlider" min="0" max="360" step="1" value="${getThemeHue()}"`
+    +`<input type="range" id="hueSlider" min="0" max="360" step="1" value="${getThemeHue()}" ${xmas ? 'disabled' : ''}`
       +` oninput="setThemeHue(this.value);document.getElementById('hueVal').textContent=Math.round(this.value)+'°'">`
   +`</div>`
+  +`<p class="settings-note" id="hueNote" ${xmas ? '' : 'hidden'}>Turn off the Christmas theme to use your own color.</p>`
   +`<div class="settings-toggle-row">`
     +`<label>🔕 Disable Chat Notifications</label>`
     +`<label class="toggle-switch">`
@@ -5526,7 +5725,8 @@ function getThemeHue(){
   return Number.isFinite(v) ? ((v % 360) + 360) % 360 : 0;
 }
 function applyThemeHue(deg){
-  const filterVal = (+deg === 0) ? '' : `hue-rotate(${deg}deg)`;
+  // Christmas has its own colours; the chosen one comes back when it is turned off.
+  const filterVal = (+deg === 0 || (window.__idkXmas && __idkXmas.on)) ? '' : `hue-rotate(${deg}deg)`;
   THEME_HUE_TARGETS.forEach(id=>{
     const el = document.getElementById(id);
     if(el) el.style.filter = filterVal;
@@ -18396,6 +18596,44 @@ window.__idkggClicker = {
 <script id="idk-ulog-data" type="application/json">
 [
   {
+    "version": "v48",
+    "date": "2026-12-23",
+    "dateLabel": "23 Dec 2026",
+    "groups": [
+      {
+        "name": "Christmas",
+        "icon": "🎄",
+        "color": "#ff5a68",
+        "items": [
+          {
+            "id": "v48-01",
+            "icon": "🎄",
+            "color": "#ff5a68",
+            "title": "The site is dressed for Christmas",
+            "tag": "New",
+            "body": "New colors everywhere, with red and green lights along the top. You can turn it all off in Settings."
+          },
+          {
+            "id": "v48-02",
+            "icon": "🍩",
+            "color": "#ffcf70",
+            "title": "A tree with ornaments you can break",
+            "tag": "New",
+            "body": "Click an ornament to smash it. A new one grows back a few seconds later."
+          },
+          {
+            "id": "v48-03",
+            "icon": "❄️",
+            "color": "#cfe8fa",
+            "title": "Snow that piles up",
+            "tag": "New",
+            "body": "It settles along the bottom of the page. Click it over and over to clear it away."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "v47",
     "date": "2026-12-23",
     "dateLabel": "23 Dec 2026",
@@ -20118,5 +20356,237 @@ window.__idkggClicker = {
 
 
 
+<script id="idk-xmas-scene">
+/* The lights, the tree and the snow, on the game wall only: they rest while a game
+   or the casino is open, so they never slow one down. */
+(function(X){
+  if(!X || !X.season) return;
+  const still = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const pick = function(list){ return list[Math.floor(Math.random() * list.length)]; };
+
+  /* ── the tree ── */
+  const GLASS = ['#d7263d', '#ffc95c', '#8fd0ff', '#eaf4fb', '#c2407a'];
+  const HANG = [                                          // where, and what: a game from the site, or glass
+    [-19, 95], [17, 103], [-43, 152], [-5, 146, 'block'], [36, 158], [-68, 214, 'chip'], [-29, 204], [13, 216, 'donut'],
+    [56, 206], [-88, 278], [-50, 268, 'cookie'], [-9, 286], [33, 270, 'die'], [78, 280]];
+  const TOYS = {
+    donut: ['<circle r="11" fill="#c98a4b"/><path d="M-9.5 0C-9.5-5-5-9.5 0-9.5S9.5-5 9.5 0S8 6 5.5 6.5S2 9.8-1 9S-9.5 5-9.5 0Z" fill="#ff8fc0"/><circle r="3.6" fill="#164533"/><path d="M-6-3l2-1M3-7l1 2M6 1l1 2M-5 4l2 1M-1-7l-1 1" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>', ['#ff8fc0', '#c98a4b', '#ffffff']],
+    cookie: ['<circle r="11" fill="#c98a4b"/><circle r="11" fill="none" stroke="#9c6531" stroke-width="1.5"/><g><circle cx="-4" cy="-4" r="2.2"/><circle cx="4.5" cy="-2" r="1.8"/><circle cx="-2" cy="4" r="1.9"/><circle cx="5" cy="5" r="1.6"/><circle cx="-7.5" cy="1" r="1.3"/></g>', ['#c98a4b', '#4b2a12', '#e0a868']],
+    die: ['<rect x="-9.5" y="-9.5" width="19" height="19" rx="4" fill="#f6fbff"/><g fill="#c8283c"><circle cx="-4.5" cy="-4.5" r="1.9"/><circle cx="4.5" cy="-4.5" r="1.9"/><circle r="1.9"/><circle cx="-4.5" cy="4.5" r="1.9"/><circle cx="4.5" cy="4.5" r="1.9"/></g>', ['#f6fbff', '#c8283c', '#d5e3ee']],
+    chip: ['<circle r="11" fill="#c8283c"/><circle r="9.2" fill="none" stroke="#fff" stroke-width="3.6" stroke-dasharray="4.82 4.82"/><circle r="5.5" fill="#fff"/><circle r="3.4" fill="#c8283c"/>', ['#c8283c', '#ffffff']],
+    block: ['<rect x="-9.5" y="-9.5" width="19" height="19" fill="#8a5a36"/><path d="M-9.5-9.5h19v7h-3.8v3h-3.8v-3h-3.8v4h-3.8v-4h-3.8Z" fill="#62b044"/><path d="M-6 4h3v3h-3zM3 2h3v3h-3z" fill="#6d4326"/>', ['#8a5a36', '#62b044', '#6d4326']],
+  };
+  function glass(){
+    const c = pick(GLASS), band = Math.random() < .4 ? '<path d="M-10.7-2.5Q0 1.5 10.7-2.5V2.5Q0 6.5-10.7 2.5Z" fill="#fff" opacity=".75"/>' : '';
+    return ['<circle r="11" fill="' + c + '"/>' + band + '<circle r="11" fill="url(#xmasShade)"/><ellipse cx="-4" cy="-4.5" rx="3" ry="2" transform="rotate(-38 -4 -4.5)" fill="#fff" opacity=".85"/>', [c, c, '#ffffff']];
+  }
+  function tier(top, bottom, half, bumps){
+    const y = function(x){ return bottom + 5 - 4 * Math.pow(x / half, 2); };
+    let edge = '', snow = 'M' + -half + ' ' + (y(-half) - 4), back = '';
+    for(let i = 0; i < bumps; i++){
+      const a = -half + 2 * half * i / bumps, b = -half + 2 * half * (i + 1) / bumps, m = (a + b) / 2;
+      edge += 'Q' + m.toFixed(1) + ' ' + (y(m) + 12).toFixed(1) + ' ' + b.toFixed(1) + ' ' + y(b).toFixed(1);
+      snow += 'Q' + m.toFixed(1) + ' ' + (y(m) + (i % 2 ? 1 : 5)).toFixed(1) + ' ' + b.toFixed(1) + ' ' + (y(b) - (i === bumps - 1 ? 4 : 7)).toFixed(1);
+      back = 'Q' + m.toFixed(1) + ' ' + (y(m) + 12).toFixed(1) + ' ' + a.toFixed(1) + ' ' + (y(a) - 1).toFixed(1) + back;
+    }
+    const h = bottom - top, side = 'M0 ' + top + 'C' + -half * .16 + ' ' + (top + h * .5) + ' ' + -half * .6 + ' ' + (bottom - h * .16) + ' ' + -half + ' ' + y(-half);
+    const body = side + edge + 'C' + half * .6 + ' ' + (bottom - h * .16) + ' ' + half * .16 + ' ' + (top + h * .5) + ' 0 ' + top + 'Z';
+    return '<path class="hit" d="' + body + '" fill="url(#xmasFir)"/><path d="' + snow + 'L' + half + ' ' + y(half) + back + 'Z" fill="#f2f8fd"/>'
+      + '<path d="M' + -half * .5 + ' ' + (top + h * .56) + 'Q' + half * .1 + ' ' + (top + h * .86) + ' ' + half * .62 + ' ' + (top + h * .66) + '" fill="none" stroke="#ffcf70" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="0 7.5"/>';
+  }
+  function tree(){
+    let star = '';
+    for(let i = 0; i < 10; i++){ const r = i % 2 ? 9 : 21, a = Math.PI * i / 5; star += (i ? 'L' : 'M') + (Math.sin(a) * r).toFixed(1) + ' ' + (32 - Math.cos(a) * r).toFixed(1); }
+    return '<svg id="xmasTree" viewBox="-120 0 240 336"><defs>'
+      + '<linearGradient id="xmasFir" x2="1"><stop stop-color="#2a7a55"/><stop offset=".55" stop-color="#1c5c40"/><stop offset="1" stop-color="#124030"/></linearGradient>'
+      + '<radialGradient id="xmasShade" cx=".35" cy=".3" r=".8"><stop offset=".45" stop-opacity="0"/><stop offset="1" stop-opacity=".42"/></radialGradient>'
+      + '<radialGradient id="xmasStar"><stop stop-color="#ffcf70" stop-opacity=".6"/><stop offset="1" stop-color="#ffcf70" stop-opacity="0"/></radialGradient></defs>'
+      + '<path class="hit" d="M-11 290h22v46h-22Z" fill="#5b3a24"/>'
+      + '<g class="hit"><path d="M-82 306h40v30h-40Z" fill="#c8283c"/><path d="M-66 306h8v30h-8Z" fill="#ffcf70"/><path d="M-62 306c-12-3-14-14-7-13s7 13 7 13s0-12 7-13s5 10-7 13" fill="none" stroke="#ffcf70" stroke-width="3"/>'
+      + '<path d="M36 300h46v36h-46Z" fill="#8fc3e8"/><path d="M36 314h46v7h-46ZM55 300h8v36h-8Z" fill="#f6fbff"/><path d="M59 300c-13-3-15-15-8-14s8 14 8 14s0-13 8-14s6 11-8 14" fill="none" stroke="#f6fbff" stroke-width="3"/></g>'
+      + tier(196, 296, 112, 9) + tier(136, 232, 91, 8) + tier(84, 170, 68, 6) + tier(38, 112, 44, 4)
+      + '<circle cy="32" r="42" fill="url(#xmasStar)"/><path class="hit" d="' + star + 'Z" fill="#ffd778" stroke="#fff3cf" stroke-width="1.5" stroke-linejoin="round"/>'
+      + HANG.map(function(h, i){ return '<g class="orn" data-i="' + i + '" transform="translate(' + h[0] + ' ' + h[1] + ')"><circle r="17" fill="transparent"/><path d="M0-17v5" stroke="#ffcf70" stroke-width="1.5"/><g></g></g>'; }).join('')
+      + '</svg>';
+  }
+
+  const root = document.createElement('div');
+  root.id = 'xmas'; root.setAttribute('aria-hidden', 'true');
+  root.innerHTML = '<div id="xmasLights"><i></i><i></i><i></i></div>' + tree()
+    + '<svg id="xmasPile"><defs><linearGradient id="xmasDrift" x2="0" y2="1"><stop stop-color="#fbfdff"/><stop offset="1" stop-color="#c3d8e8"/></linearGradient></defs><path fill="#9fbad2"/><path fill="url(#xmasDrift)"/></svg>'
+    + '<canvas id="xmasSnow"></canvas>';
+  document.body.appendChild(root);
+  const $ = function(id){ return document.getElementById(id); };
+  const strip = $('xmasLights'), fir = $('xmasTree'), pile = $('xmasPile'), cloth = $('xmasSnow'), c = cloth.getContext('2d');
+  const back = pile.querySelectorAll('path')[0], front = pile.querySelectorAll('path')[1];
+  const wall = $('stage'), hud = $('hud'), foot = $('footer');
+
+  /* ── ornaments ── */
+  const inside = Array.from(fir.querySelectorAll('.orn')), colours = [];
+  function hang(i){
+    const made = HANG[i][2] ? TOYS[HANG[i][2]] : glass();
+    colours[i] = made[1];
+    inside[i].lastChild.innerHTML = made[0];
+    inside[i].classList.remove('broken');
+  }
+  inside.forEach(function(_, i){ hang(i); });
+  function smash(i){
+    const o = inside[i];
+    if(o.classList.contains('broken')) return;
+    const r = o.querySelector('circle').getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    o.classList.add('broken');
+    if(!still) for(let n = 0; n < 16; n++){
+      const a = Math.random() * 6.283, v = 50 + Math.random() * 170;
+      bits.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 90, g: 620, r: r.width * (.05 + Math.random() * .1), turn: a, spin: Math.random() * 16 - 8, left: .9, colour: pick(colours[i]), shard: true });
+    }
+    setTimeout(function(){ hang(i); }, 6000 + Math.random() * 6000);
+  }
+  // Small on a phone, so a tap goes to the nearest ornament rather than having to land on one.
+  fir.addEventListener('pointerdown', function(e){
+    if(e.button) return;
+    let best = -1, near = 26;
+    inside.forEach(function(o, i){
+      if(o.classList.contains('broken')) return;
+      const r = o.querySelector('circle').getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - e.clientX, r.top + r.height / 2 - e.clientY);
+      if(d < near){ near = d; best = i; }
+    });
+    if(best >= 0) smash(best);
+  });
+
+  /* ── the snow on the ground ── */
+  const STEP = 12, START = 26, FULL_AFTER = 200;            // pixels between points, depth at first, seconds to pile right up
+  let w = 0, h = 0, floor = 0, most = 90, depth = new Float32Array(0), stale = true, drawn = 0;
+  const lump = function(i, k){ return 4 * Math.sin(i * .61 + k) + 3 * Math.sin(i * .27 + k * 2.3) + 2 * Math.sin(i * 1.37 + k * 4); };
+  function outline(k, more){
+    const n = depth.length, top = [];
+    for(let i = 0; i < n; i++){ const d = depth[i], full = Math.min(1, d / 16); top.push(most + 24 - d - (lump(i, k) + 9 + more) * full * .7); }
+    let d = 'M0 ' + (most + 24) + 'L0 ' + top[0].toFixed(1);
+    for(let i = 0; i < n - 1; i++) d += 'Q' + i * STEP + ' ' + top[i].toFixed(1) + ' ' + (i + .5) * STEP + ' ' + ((top[i] + top[i + 1]) / 2).toFixed(1);
+    return d + 'L' + (n - 1) * STEP + ' ' + top[n - 1].toFixed(1) + 'V' + (most + 24) + 'Z';
+  }
+  function drift(){                                         // steep edges slide a little, so a hole keeps a soft rim
+    for(let i = 1; i < depth.length; i++){
+      const slope = depth[i] - depth[i - 1];
+      if(Math.abs(slope) > 9){ const move = (Math.abs(slope) - 9) / 4 * Math.sign(slope); depth[i] -= move; depth[i - 1] += move; }
+    }
+    back.setAttribute('d', outline(1.7, 7)); front.setAttribute('d', outline(0, 0));
+    stale = false;
+  }
+  const surface = function(x){ const d = depth[Math.max(0, Math.min(depth.length - 1, Math.round(x / STEP)))] || 0; return floor - d - 6 * Math.min(1, d / 16); };
+  let cleared = 0;
+  function dig(x, y){
+    const wide = 58, mid = x / STEP;
+    for(let i = Math.max(0, Math.floor(mid - 12)); i <= Math.min(depth.length - 1, Math.ceil(mid + 12)); i++){
+      const far = (i - mid) * STEP / wide;
+      depth[i] = Math.max(0, depth[i] - 24 * Math.exp(-far * far) - 1);
+      if(depth[i] < 3) depth[i] = 0;
+    }
+    cleared = Date.now();
+    if(!still) for(let n = 0; n < 12; n++) bits.push({ x: x + Math.random() * 50 - 25, y: Math.min(y, surface(x)), vx: Math.random() * 220 - 110, vy: -60 - Math.random() * 190, g: 520, r: 1.5 + Math.random() * 3.5, left: .7, colour: '#f2f8fd' });
+    drift();
+  }
+  /* A press that lands on snow is the snow's until it is let go, even once the
+     snow under it has gone. So is the next quick one after that: somebody clicking
+     fast has usually not noticed. Otherwise it opens the game behind. */
+  let caught = false;
+  pile.addEventListener('pointerdown', function(e){ if(!e.button){ caught = true; dig(e.clientX, e.clientY); } });
+  ['pointerdown', 'mousedown', 'touchstart', 'click'].forEach(function(type){
+    window.addEventListener(type, function(e){
+      const onWall = X.on && wall.contains(e.target);
+      if(type === 'pointerdown'){
+        caught = onWall && !e.button && Date.now() - cleared < 700 && e.clientY > floor - most - 20;
+        if(caught) dig(e.clientX, e.clientY);
+      }
+      if(caught && onWall) e.stopPropagation();
+      if(type === 'click') caught = false;
+    }, true);
+  });
+  // Scrolling over the tree or the snow still scrolls the games.
+  [fir, pile].forEach(function(el){
+    el.addEventListener('wheel', function(e){ e.preventDefault(); wall.dispatchEvent(new WheelEvent('wheel', { deltaX: e.deltaX, deltaY: e.deltaY, deltaMode: e.deltaMode, cancelable: true })); }, { passive: false });
+  });
+
+  /* ── the snow in the air ── */
+  const bits = [], flakes = [];
+  let wanted = 0, slow = 0;
+  function flake(anywhere){
+    const near = Math.random();
+    return { x: Math.random() * w, y: anywhere ? Math.random() * floor : -8, r: 1 + near * 2.4, v: 28 + near * 44, sway: 8 + Math.random() * 16, at: Math.random() * 6.283, deep: near < .4 ? 0 : near < .75 ? 1 : 2 };
+  }
+  const SEE = ['rgba(234,244,251,.45)', 'rgba(234,244,251,.7)', 'rgba(246,251,255,.95)'];
+  function fit(){
+    if(!root.classList.contains('up') || !X.on) return;
+    const was = depth.length ? depth.reduce(function(a, b){ return a + b; }, 0) / depth.length : START;
+    w = window.innerWidth; h = window.innerHeight;
+    const top = hud.offsetHeight || 0; floor = h - (foot.offsetHeight || 0);
+    most = Math.min(96, Math.round(h * .14));
+    cloth.width = w; cloth.height = h;
+    strip.style.top = top - 2 + 'px';
+    fir.style.bottom = h - floor - 2 + 'px';
+    pile.style.top = floor - most - 24 + 'px'; pile.setAttribute('height', most + 24);
+    const n = Math.ceil(w / STEP) + 1;
+    if(n !== depth.length) depth = new Float32Array(n).fill(Math.min(was, most));
+    wanted = still ? 0 : Math.round(Math.max(28, Math.min(110, w * h / 11000)) * (slow ? .5 : 1));
+    X.room = most;
+    while(flakes.length < wanted) flakes.push(flake(true));
+    flakes.length = wanted;
+    drift();
+  }
+  let last = 0, running = 0, late = 0, frames = 0;
+  function tick(now){
+    running = requestAnimationFrame(tick);
+    const gap = now - last;
+    if(gap < 24) return;                                    // half the screen's rate is plenty for snow
+    last = now;
+    const dt = Math.min(.06, gap / 1000);
+    // A computer that cannot keep up gets half the snow, once.
+    if(!slow && gap < 1000){ frames++; if(gap > 55) late++; if(frames === 150){ if(late > 60){ slow = 1; fit(); } frames = late = 0; } }
+    c.clearRect(0, 0, w, h);
+    const each = (most - START) / FULL_AFTER * depth.length * (floor / 50) / Math.max(1, wanted);
+    for(let deep = 0; deep < 3; deep++){
+      c.fillStyle = SEE[deep]; c.beginPath();
+      for(let i = 0; i < flakes.length; i++){
+        const f = flakes[i];
+        if(f.deep !== deep) continue;
+        f.at += dt; f.y += f.v * dt;
+        const x = f.x + Math.sin(f.at) * f.sway;
+        if(f.y > surface(x)){
+          const at = Math.max(1, Math.min(depth.length - 2, Math.round(x / STEP)));
+          for(let k = -1; k < 2; k++) if(depth[at + k] < most) depth[at + k] += each * (k ? .25 : .5);
+          stale = true; flakes[i] = flake(false); continue;
+        }
+        c.moveTo(x + f.r, f.y); c.arc(x, f.y, f.r, 0, 6.2832);
+      }
+      c.fill();
+    }
+    for(let i = bits.length - 1; i >= 0; i--){
+      const b = bits[i];
+      b.left -= dt; b.vy += b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt;
+      if(b.left <= 0){ bits.splice(i, 1); continue; }
+      c.globalAlpha = Math.min(1, b.left * 3); c.fillStyle = b.colour; c.beginPath();
+      if(b.shard){ b.turn += b.spin * dt; for(let k = 0; k < 3; k++){ const a = b.turn + k * 2.1, r = b.r * (k ? 1 : 1.9); c.lineTo(b.x + Math.cos(a) * r, b.y + Math.sin(a) * r); } }
+      else c.arc(b.x, b.y, b.r, 0, 6.2832);
+      c.fill();
+    }
+    c.globalAlpha = 1;
+    if(stale && now - drawn > 260){ drawn = now; drift(); }
+  }
+
+  let shown = true;
+  function update(){
+    const up = X.on && shown;
+    root.classList.toggle('up', up);
+    if(!X.on) X.room = 0;
+    if(up) fit();
+    if(up && !running){ last = performance.now(); running = requestAnimationFrame(tick); }
+    if(!up && running){ cancelAnimationFrame(running); running = 0; bits.length = 0; }
+  }
+  X.scene = function(v){ shown = v; update(); };
+  X.changed(update);
+  window.addEventListener('resize', update, { passive: true });
+  if(window.ResizeObserver) new ResizeObserver(function(){ if(hud.offsetHeight) fit(); }).observe(hud);
+  update();
+})(window.__idkXmas);
+</script>
 </body>
 </html>
