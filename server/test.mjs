@@ -311,6 +311,15 @@ is('spam is slowed down', sent >= 6 && sent <= 8, true);
 for (const junk of ['{', '[]', 'null', '{"t":"constructor"}', '{"i":9,"t":"pub","ch":"nope"}', 'x'.repeat(70000)]) amy.raw(junk);
 is('rubbish does no harm', (await amy.ask('sub', { ch: ANNOUNCE })).ok, true);
 
+/* The second address */
+const { default: door } = await import('./door/_worker.js');
+const hub = { idFromName: n => n, get: n => ({ fetch: async r => `${n} ${r.headers.get('CF-Connecting-IP')}` }) };
+const knock = async (path, headers, env = { HUB: hub }) => { const r = await door.fetch(new Request('https://door.test' + path, { headers }), env); return typeof r === 'string' ? r : r.status; };
+const line = { Upgrade: 'websocket', 'CF-Connecting-IP': SCHOOL };
+is('the second address leads to the same server, and says who is calling', await knock('/ws', line), 'main ' + SCHOOL);
+is('it lets nobody in unseen', await knock('/ws', { Upgrade: 'websocket' }), 503);
+is('nor anywhere else', [await knock('/ws', { 'CF-Connecting-IP': SCHOOL }), await knock('/x', line), await knock('/ws', line, {})], [200, 200, 503]);
+
 /* Old copies of the site */
 const page = n => `<!DOCTYPE html><title>IDK.gg</title><meta name="idkgg-page" content="${n}">` + 'x'.repeat(300000);
 // Each visit makes the server look at the site again. `out` says who is refused after it has.

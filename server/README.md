@@ -4,9 +4,12 @@ This small server makes bans and kicks real. It decides who may connect, checks 
 the online list and private messages. A banned player has nothing to connect to, and nobody can fake an owner command.
 It also keeps every player's money, items and settings, so they are there when the player comes back.
 
-It runs at **https://idkgg-server.idkgg.workers.dev**, and the site finds it through `IDK_SERVER` in `index.html`. Open that
-address wherever people play: it should say *The IDK.GG server is running.* Where a filter blocks it, the games still work
-but chat and bans do not. Leave `IDK_SERVER` blank and the site goes back to PubNub, where none of the below applies.
+It runs at **https://idkgg-server.idkgg.workers.dev**, and the site finds it through `IDK_SERVER` in `index.html`. Some
+networks block that address, so there is a second one, `IDK_SERVER_2`, that leads to the same server (the `door` folder).
+The site tries both and remembers which one worked. Where both are blocked, the games still work and progress stays in the
+browser until it can be sent, but chat and bans do not work. To see what a network blocks, open
+https://justaguyalrok.github.io/idk.gg/connection-check/ on it. If an address changes, change it there too.
+Leave `IDK_SERVER` blank and the site goes back to PubNub, where none of the below applies.
 
 ## Changing it, or putting it online again
 
@@ -24,6 +27,9 @@ npx wrangler deploy
 live site and, about 12 to 17 minutes later, turns away every copy with a lower number. They get a notice with a button
 for the new version. Leave the number alone for a small change that nobody needs to refresh for. If the site moves, change
 `SITE` in both `index.html` and `worker.js`. Somebody who edits the number in their own copy can still get in.
+
+The second address only passes connections on, so it does not need to go up again when `worker.js` changes. By hand, run
+`npx wrangler pages deploy` in the `door` folder.
 
 Bans, ranks, chat and everybody's progress are kept when a new version goes up. It takes over within five minutes, and
 players reconnect by themselves in a second or two. To try a change out first, add `--name idkgg-trial`, which makes a

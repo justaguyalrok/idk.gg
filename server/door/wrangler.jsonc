@@ -1,0 +1,7 @@
+{
+  // The second address. Put ../worker.js online first, then run "npx wrangler pages deploy" in this folder.
+  "name": "idkgg",
+  "pages_build_output_dir": ".",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub", "script_name": "idkgg-server" }] }
+}

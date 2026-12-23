@@ -2847,12 +2847,14 @@ button.chat-side-main:focus-visible{outline:2px solid var(--pulsar);outline-offs
    rank itself, so nobody can fake an owner command.
    Left blank, the site falls back to PubNub, which can do neither. */
 const IDK_SERVER = 'wss://idkgg-server.idkgg.workers.dev';
+/* The same server at a second address, for networks that block the first (server/door). */
+const IDK_SERVER_2 = 'wss://idkgg.pages.dev';
 
-window.__idkServer = (function(address){
-  if(!address) return null;
+window.__idkServer = (function(doors){
+  if(!doors[0]) return null;
   const USERS = 'idkgg-live-users-v2', MOD = 'idkgg-moderation-v2';
   const TOKEN_KEY = 'idkgg_server_token_v1', DEVICE_KEY = 'idkgg_device_id_v1', BEFORE_KEY = 'idkgg_before_server_v1';
-  const LIMITS_KEY = 'idkgg_local_restrictions_v1';
+  const LIMITS_KEY = 'idkgg_local_restrictions_v1', DOOR_KEY = 'idkgg_server_door_v1';
   const SITE = 'https://justaguyalrok.github.io/idk.gg/';
   const PAGE = Number((document.querySelector('meta[name="idkgg-page"]') || {}).content) || 0;
   const read = function(k){ try{ return window.localStorage.getItem(k) || ''; }catch(e){ return ''; } };
@@ -2863,6 +2865,8 @@ window.__idkServer = (function(address){
      the page can make a new id, so a cleared browser never passes for one. */
   if(!read(BEFORE_KEY)) write(BEFORE_KEY, read(DEVICE_KEY) && !token ? 'yes' : 'no');
   let ws = null, ready = false, played = false, seq = 0, tries = 0, retryTimer = null, lastHeard = 0;
+  let door = Math.max(0, doors.indexOf(read(DOOR_KEY)));   // the address that worked last time goes first
+  let answered = false, misses = 0;    // whether this connection has heard anything, and how many in a row have not
   let identity = null;                 // the name and picture last sent
   let named = false;                   // the server has accepted the name on this connection
   const waiting = new Map();           // questions the server has not answered yet
@@ -2890,14 +2894,18 @@ window.__idkServer = (function(address){
     clearTimeout(retryTimer); retryTimer = null;
     if(ws) return;
     let sock;
-    try{ sock = new WebSocket(address.replace(/\/+$/, '') + '/ws'); }catch(e){ return later(); }
+    try{ sock = new WebSocket(doors[door].replace(/\/+$/, '') + '/ws'); }catch(e){ return later(); }
     ws = sock;
+    answered = false;
+    // Some networks never answer rather than refuse.
+    const slow = setTimeout(function(){ if(ws === sock) dropped(); try{ sock.close(); }catch(e){} }, 6000);
     lastHeard = Date.now();
     sock.onopen = function(){
+      clearTimeout(slow);
       ask('hello', {page:PAGE, token:token, id:read(DEVICE_KEY), before:read(BEFORE_KEY) === 'yes', code:code, again:again}, true).then(welcome, function(){ sock.close(); });
     };
-    sock.onmessage = function(e){ if(ws === sock){ lastHeard = Date.now(); try{ receive(JSON.parse(e.data)); }catch(err){ console.error(err); } } };
-    sock.onclose = function(){ if(ws === sock) dropped(); };
+    sock.onmessage = function(e){ if(ws === sock){ lastHeard = Date.now(); answered = true; misses = 0; try{ receive(JSON.parse(e.data)); }catch(err){ console.error(err); } } };
+    sock.onclose = function(){ clearTimeout(slow); if(ws === sock) dropped(); };
   }
   function dropped(){
     ws = null;
@@ -2909,6 +2917,11 @@ window.__idkServer = (function(address){
     if(was){
       roster.clear();
       emit('status', {category:'PNNetworkDownCategory'});
+    }
+    if(!answered){
+      // Nothing came through that address, so try the next one, and rest once all of them have failed.
+      door = (door + 1) % doors.length;
+      if(++misses % doors.length && !retryTimer){ retryTimer = setTimeout(connect, 200); return; }
     }
     later();
   }
@@ -2926,6 +2939,7 @@ window.__idkServer = (function(address){
       if(r.mine && window.__idkCloud) window.__idkCloud.door(code.toUpperCase().replace(/[^A-Z0-9]/g, '').match(/.{4}/g).join('-'));
       return startAgain();
     }
+    write(DOOR_KEY, doors[door]);
     tries = 0; code = ''; ready = played = true; named = false;
     s.id = r.id; s.rank = r.rank; s.limits = ends(r.limits);
     if(s.onwelcome) s.onwelcome();
@@ -3128,7 +3142,7 @@ window.__idkServer = (function(address){
   }, 25000);
   connect();
   return s;
-})(IDK_SERVER);
+})([IDK_SERVER, IDK_SERVER_2]);
 </script>
 <script id="idk-cloud">
 /* ══ KEPT ON THE SERVER ══
@@ -18381,6 +18395,28 @@ window.__idkggClicker = {
      ══════════════════════════════════════════════════════════════════════════ -->
 <script id="idk-ulog-data" type="application/json">
 [
+  {
+    "version": "v47",
+    "date": "2026-12-23",
+    "dateLabel": "23 Dec 2026",
+    "groups": [
+      {
+        "name": "Site",
+        "icon": "📶",
+        "color": "#7ec8ff",
+        "items": [
+          {
+            "id": "v47-01",
+            "icon": "📶",
+            "color": "#7ec8ff",
+            "title": "A second way to connect",
+            "tag": "Improved",
+            "body": "Some wifi blocks the address that chat and saving use. The site now tries a second one by itself when that happens."
+          }
+        ]
+      }
+    ]
+  },
   {
     "version": "v46",
     "date": "2026-12-22",

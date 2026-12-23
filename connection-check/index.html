@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>IDK.GG connection check</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:1rem;background:#030b08;color:#d9f5e6;font:16px/1.45 system-ui,sans-serif}
+main{width:100%;max-width:30rem}
+h1{margin:0 0 .25rem;font-size:1.35rem}
+#say{margin:0 0 1rem;min-height:3em}
+table{width:100%;border-collapse:collapse}
+th,td{padding:.6rem .5rem;border-top:1px solid #17402f;text-align:center}
+th{font-size:.85rem;font-weight:600;color:#8fbfa8}
+th:first-child,td:first-child{text-align:left}
+.yes{color:#5ff0a4}.no{color:#ff8f8f}.wait{color:#8fbfa8}
+button{margin-top:1rem;padding:.65rem 1rem;border:1px solid #39ff8c;border-radius:8px;background:#0b2a1c;color:#d9f5e6;font:inherit;cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+  <h1>IDK.GG connection check</h1>
+  <p id="say" role="status">Checking this network.</p>
+  <table>
+    <thead><tr><th>Address</th><th>Page</th><th>Live line</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <button id="again" type="button">CHECK AGAIN</button>
+</main>
+<script>
+/* Tries each way the site could reach a server from here. The first two are the addresses in index.html. The others are
+   not used by the site. They show what else this network lets through. */
+const WAYS = [
+  { name: 'Main server', page: 'https://idkgg-server.idkgg.workers.dev/', good: /IDK\.GG server is running/, line: 'wss://idkgg-server.idkgg.workers.dev/ws' },
+  { name: 'Second address', page: 'https://idkgg.pages.dev/', good: /IDK\.GG server is running/, line: 'wss://idkgg.pages.dev/ws' },
+  { name: 'Google Firebase', page: 'https://umbra-animator-default-rtdb.firebaseio.com/.json?shallow=true', good: /"error"/, line: 'wss://umbra-animator-default-rtdb.firebaseio.com/.ws?v=5' },
+  { name: 'PubNub', page: 'https://ps.pndsn.com/time/0', good: /^\[\d+\]/ },
+];
+const LIMIT = 8000;
+// What comes back is read, because a filter can answer with a page of its own.
+async function tryPage(w) {
+  try { return w.good.test(await (await fetch(w.page, { cache: 'no-store', signal: AbortSignal.timeout(LIMIT) })).text()); } catch { return false; }
+}
+function tryLine(w) {
+  return new Promise(done => {
+    let s; const end = ok => { clearTimeout(t); done(ok); try { s.close(); } catch {} }, t = setTimeout(() => end(false), LIMIT);
+    try { s = new WebSocket(w.line); } catch { return end(false); }
+    s.onopen = () => end(true); s.onerror = s.onclose = () => end(false);
+  });
+}
+const $ = id => document.getElementById(id);
+function mark(cell, ok) { cell.textContent = ok ? '✓ yes' : '✗ blocked'; cell.className = ok ? 'yes' : 'no'; return ok; }
+async function check() {
+  $('again').disabled = true; $('say').textContent = 'Checking this network.'; $('rows').replaceChildren();
+  const got = await Promise.all(WAYS.map(async w => {
+    const r = $('rows').insertRow(), [name, page, line] = [0, 1, 2].map(() => r.insertCell());
+    name.textContent = w.name; page.textContent = '…'; line.textContent = w.line ? '…' : '–'; page.className = line.className = 'wait';
+    return Promise.all([tryPage(w).then(ok => mark(page, ok)), w.line ? tryLine(w).then(ok => mark(line, ok)) : false]);
+  }));
+  $('say').textContent = got[0][1] || got[1][1] ? 'Chat and saving work on this network.'
+    : got.flat().some(Boolean) ? 'Chat and saving are blocked on this network. Take a screenshot of this page to show what still gets through.'
+    : 'Nothing got through. If other sites work here, take a screenshot of this page.';
+  $('again').disabled = false;
+}
+$('again').onclick = check;
+check();
+</script>
+</body>
+</html>
