@@ -874,8 +874,6 @@ sweep(document)})();</script>
     #outOfDateBar{position:fixed;left:50%;bottom:1rem;transform:translateX(-50%);z-index:12999;display:flex;align-items:center;gap:.8rem;
       width:max-content;max-width:calc(100vw - 1.5rem);box-sizing:border-box;padding:.65rem .8rem .65rem 1rem;border-radius:12px;
       background:#07150f;border:1px solid rgba(255,214,107,.55);box-shadow:0 10px 40px rgba(0,0,0,.7);color:#f4ead0;font:600 .9rem/1.35 'Rajdhani',sans-serif;}
-    #outOfDateBar button{flex:none;padding:.5rem .8rem;border-radius:8px;border:1px solid #ffd66b;background:rgba(255,214,107,.16);color:#ffd66b;
-      font:900 .66rem 'Orbitron',monospace;letter-spacing:.08em;cursor:pointer;}
     #blockerStaff{margin-top:1.4rem;padding-top:1rem;border-top:1px solid rgba(255,130,130,.18);}
     #blockerStaff input{padding:.5rem .7rem;border:1px solid rgba(255,130,130,.3);border-radius:8px;background:rgba(0,0,0,.35);
       color:#fff;font:600 .85rem 'Rajdhani',sans-serif;outline:none;}
@@ -3118,6 +3116,7 @@ window.__idkServer = (function(doors){
     }
     write(DOOR_KEY, doors[door]);
     tries = 0; code = ''; ready = played = true; named = false;
+    try{ sessionStorage.removeItem(RELOADED); }catch(e){}
     s.id = r.id; s.rank = r.rank; s.limits = ends(r.limits);
     if(s.onwelcome) s.onwelcome();
     if(s.onsaves) s.onsaves(r);
@@ -3170,29 +3169,41 @@ window.__idkServer = (function(doors){
   }
 
   /* ── AN OLD COPY ──
-     The server only takes the newest version of this page. A page that has only just opened is replaced by a
-     notice. One that was already in use keeps its game, and says so in a bar along the bottom. */
+     The server only takes the newest version of this page. An old one says so for a few seconds, then shuts
+     its tab. Browsers refuse that for a tab with other pages behind it, so then the real site reloads, once, and anything still old after that stays on a notice. Nothing here links to the new version. */
+  const RELOADED = 'idkgg_old_reloaded';
   function outOfDate(){
-    if(!played || s.blocked) return block({kind:'old', left:0});
-    s.blocked = {kind:'old'};
-    ready = false;
-    const old = ws; ws = null;
-    if(old) try{ old.close(); }catch(e){}
-    roster.clear();
-    emit('status', {category:'PNNetworkDownCategory'});
-    const bar = document.createElement('div');
-    bar.id = 'outOfDateBar';
-    bar.setAttribute('role', 'alert');
-    bar.innerHTML = '<span>A new version of IDK.GG is out. Chat and saving are off until you refresh.</span><button type="button"></button>';
-    newestButton(bar.lastElementChild);
-    document.body.appendChild(bar);
+    if(s.blocked) return;
+    const bar = played && document.createElement('div');
+    if(!bar) block({kind:'old', left:0});
+    else{
+      // Somebody in the middle of a game keeps it on screen until the tab goes.
+      s.blocked = {kind:'old'};
+      ready = false;
+      const old = ws; ws = null;
+      if(old) try{ old.close(); }catch(e){}
+      roster.clear();
+      emit('status', {category:'PNNetworkDownCategory'});
+      bar.id = 'outOfDateBar';
+      bar.setAttribute('role', 'alert');
+      document.body.appendChild(bar);
+    }
+    let left = 5;
+    (function count(){
+      const line = bar || document.getElementById('moderationBlockerText');
+      if(line) line.textContent = 'This version of IDK.GG is out of date. This tab will close in ' + left + '.';
+      if(left--) setTimeout(count, 1000); else leaveOld();
+    })();
   }
-  function newestButton(button){
-    // A copy kept anywhere else would only load itself again.
-    const here = location.href.indexOf(SITE) === 0;
-    button.textContent = here ? 'REFRESH' : 'OPEN IDK.GG';
-    button.onclick = function(){ if(here) return startAgain(); quietly(); location.href = SITE; };
-    button.hidden = false;
+  function leaveOld(){
+    quietly();
+    window.close();
+    setTimeout(function(){
+      let again = false;
+      try{ again = location.href.indexOf(SITE) === 0 && !sessionStorage.getItem(RELOADED); if(again) sessionStorage.setItem(RELOADED, '1'); }catch(e){ again = false; }
+      if(again) return location.reload();
+      paintBlock({kind:'old', stuck:true}, 0);
+    }, 500);
   }
 
   /* ── KEPT OUT ──
@@ -3228,10 +3239,11 @@ window.__idkServer = (function(doors){
     clearTimeout(paintBlock.check);
     if(b.kind === 'old'){
       title.textContent = 'OUT OF DATE';
-      text.textContent = 'This is an old version of IDK.GG. Get the new one to carry on. Your progress is kept.';
+      text.textContent = !b.stuck ? 'This version of IDK.GG is out of date.' : 'This is an old version of IDK.GG. Close this tab, then open the new one yourself at ' + SITE.replace(/^https?:\/\/|\/$/g, '') + '. Your progress is kept.';
       const form = document.getElementById('blockerStaff');
       if(form) form.remove();
-      return newestButton(button);
+      button.hidden = true;
+      return;
     }
     const tick = function(){
       const left = until - Date.now();
@@ -18494,6 +18506,28 @@ window.__idkggClicker = {
      ══════════════════════════════════════════════════════════════════════════ -->
 <script id="idk-ulog-data" type="application/json">
 [
+  {
+    "version": "v52",
+    "date": "2026-12-23",
+    "dateLabel": "23 Dec 2026",
+    "groups": [
+      {
+        "name": "Site",
+        "icon": "🔄",
+        "color": "#ffd66b",
+        "items": [
+          {
+            "id": "v52-01",
+            "icon": "🔄",
+            "color": "#ffd66b",
+            "title": "Old versions close themselves",
+            "tag": "Changed",
+            "body": "When a tab is running an out of date version of IDK.GG, it now warns you for five seconds and then closes or reloads. If your browser won't let it, just close the tab and open IDK.GG again."
+          }
+        ]
+      }
+    ]
+  },
   {
     "version": "v51",
     "date": "2026-12-23",
