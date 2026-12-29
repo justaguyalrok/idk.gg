@@ -1,0 +1,12 @@
+{
+  // Settings for putting worker.js online. See README.md.
+  "name": "idkgg-server",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Keep a record of errors, but not of who visited: that would include internet addresses.
+  "observability": { "logs": { "enabled": true, "invocation_logs": false } },
+  "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub"] }]
+}
