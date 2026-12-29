@@ -5237,6 +5237,17 @@ function setAuthorLink(el, file){
   else el.removeAttribute('href');
 }
 
+/* Opening and closing a game is noted in the address, so that Back and shared links work. In a tab that a launcher opened as
+   about:blank and wrote the site into, that would put the launcher's own address in the bar, so there it is left alone. */
+const inBlankTab=(function(){
+  try{
+    if(window.top!==window) return false;   // a frame's address is not the one in the bar
+    const opened=performance.getEntriesByType('navigation')[0];
+    return !opened||/^about:/.test(opened.name);
+  }catch(e){ return false; }
+})();
+function pushAddress(state,title,url){ if(!inBlankTab) history.pushState(state,title,url); }
+
 function loadIntoViewer(html, file){
   if(zoneFrame&&zoneFrame.parentNode)zoneFrame.parentNode.removeChild(zoneFrame);
   clearZoneError();
@@ -5254,7 +5265,7 @@ function loadIntoViewer(html, file){
   authorEl.textContent=file.credit||'by '+(file.author||'Unknown');
   setAuthorLink(authorEl,file);
   hideMenu();zoneViewer.style.display='flex';
-  try{const u=new URL(location);u.searchParams.set('id',file.id);history.pushState(null,'',u);}catch(e){}
+  try{const u=new URL(location);u.searchParams.set('id',file.id);pushAddress(null,'',u);}catch(e){}
   maybeAutoOpenChatForZone(file);
 }
 
@@ -5284,7 +5295,7 @@ function openZone(file){
         if (file.id !== undefined && file.id !== null && file.id !== '') {
           u.searchParams.set('id', file.id);
         }
-        history.pushState({ idkggCasino: true }, '', u);
+        pushAddress({ idkggCasino: true }, '', u);
       } catch (e) {}
     }
     return;
@@ -5344,7 +5355,7 @@ function openByAddress(file, url, ticket){
     authorEl.textContent=file.credit||'by '+(file.author||'Unknown');
     setAuthorLink(authorEl,file);
     hideMenu();zoneViewer.style.display='flex';
-    try{const u=new URL(location);u.searchParams.set('id',file.id);history.pushState(null,'',u);}catch(e){}
+    try{const u=new URL(location);u.searchParams.set('id',file.id);pushAddress(null,'',u);}catch(e){}
     maybeAutoOpenChatForZone(file);
   });
 }
@@ -5364,7 +5375,7 @@ function closeZone(opts){
   clearZoneError();
   if(zoneFrame&&zoneFrame.parentNode)zoneFrame.parentNode.removeChild(zoneFrame);
   zoneFrame=null;zoneViewer.style.display='none';showMenu();
-  if(!fromHistory) try{const u=new URL(location);u.searchParams.delete('id');history.pushState(null,'',u);}catch(e){}
+  if(!fromHistory) try{const u=new URL(location);u.searchParams.delete('id');pushAddress(null,'',u);}catch(e){}
 }
 
 /* ── The single, defensive way to leave the neon casino ──────────────────────
@@ -5401,7 +5412,7 @@ window.__idkggCloseCasino = function(opts){
     try{
       var u = new URL(location);
       u.searchParams.delete('id');
-      history.pushState(null, '', u);
+      pushAddress(null, '', u);
     }catch(e){}
   }
 };
@@ -18898,6 +18909,14 @@ window.__idkggClicker = {
             "title": "Windows stay open while you select text",
             "tag": "Fixed",
             "body": "Dragging over what you typed and letting go outside the window no longer closes it."
+          },
+          {
+            "id": "v56-04",
+            "icon": "📄",
+            "color": "#8b95ff",
+            "title": "Blank tabs stay blank",
+            "tag": "Fixed",
+            "body": "If you open the site in an <b>about:blank</b> tab, opening and closing games no longer changes the address."
           }
         ]
       }
