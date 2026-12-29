@@ -5490,6 +5490,15 @@ function closePopup(){
   popupOverlay.style.display='none';
 }
 function overlayClick(e){if(e.target===popupOverlay)closePopup();}
+// Selecting text and letting go outside a window counts as a click on the backdrop behind it, which would close the window.
+// Only a press that both began and ended on the backdrop is let through.
+(function(){
+  const backdrop=/^(popupOverlay|idkShopOverlay|idkLbOverlay|idkUlogOverlay)$/;
+  let from=null,to=null;
+  window.addEventListener('mousedown',e=>{from=e.target;to=null;},true);
+  window.addEventListener('mouseup',e=>{to=e.target;},true);
+  window.addEventListener('click',e=>{if(e.detail&&backdrop.test(e.target.id)&&(from!==e.target||to!==e.target))e.stopImmediatePropagation();},true);
+})();
 function cloakName(v){document.title=(v+'').trim()||'IDK.GG';}
 function cloakIcon(url){const l=document.querySelector("link[rel~='icon']");l.href=(url+'').trim()||"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2301070a'/%3E%3C/svg%3E";document.head.appendChild(l);}
 function applyPreset(title,icon){cloakName(title);cloakIcon(icon);const t=document.getElementById('ct');if(t)t.value=title;const i=document.getElementById('ci');if(i)i.value=icon;}
@@ -18881,6 +18890,14 @@ window.__idkggClicker = {
             "title": "Sharing the site works again",
             "tag": "Fixed",
             "body": "<b>COPY LINK</b> now copies in more browsers, and shows you the link if yours blocks it."
+          },
+          {
+            "id": "v56-03",
+            "icon": "🖱️",
+            "color": "#ffd166",
+            "title": "Windows stay open while you select text",
+            "tag": "Fixed",
+            "body": "Dragging over what you typed and letting go outside the window no longer closes it."
           }
         ]
       }
